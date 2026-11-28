@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Alert } from "@/components/ui";
+import { exchangeResetTokenAction } from "@/features/auth/actions";
 
 export function ResetTokenExchange({ token }: { token: string }) {
   const router = useRouter();
@@ -15,20 +16,11 @@ export function ResetTokenExchange({ token }: { token: string }) {
 
     async function exchangeToken() {
       try {
-        const response = await fetch("/api/auth/reset-session", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as {
-            message?: string;
-          } | null;
+        const result = await exchangeResetTokenAction(token);
+        if (!result.ok) {
           if (active) {
             setError(
-              body?.message ||
+              result.message ||
                 "This password reset link is invalid or has expired.",
             );
           }

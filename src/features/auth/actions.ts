@@ -2,9 +2,14 @@
 
 import { redirect } from 'next/navigation';
 import { SIGN_IN_PATH } from './constants';
-import { acceptInviteToken, signOutByToken } from './service';
+import {
+  acceptInviteToken,
+  signOutByToken,
+  validateResetTokenStatus,
+} from './service';
 import {
   clearSessionCookie,
+  createResetTokenCookie,
   getSession,
   getSessionToken,
 } from './session.server';
@@ -15,9 +20,39 @@ import {
  */
 export async function logoutAction(): Promise<never> {
   const token = await getSessionToken();
-  await signOutByToken(token);
-  await clearSessionCookie();
+  try {
+    await signOutByToken(token);
+  } finally {
+    await clearSessionCookie();
+  }
   redirect(SIGN_IN_PATH);
+}
+
+/**
+ * Validates a password reset link token on the server and stores it in an httpOnly cookie
+ * so the token is never persisted in URL search parameters.
+ */
+export async function exchangeResetTokenAction(
+  token: string
+): Promise<{ ok: boolean; message?: string }> {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    return { ok: false, message: 'Reset token is required.' };
+  }
+
+  const validation = await validateResetTokenStatus(trimmed);
+  if (validation.status !== 'valid' || !validation.expiresAt) {
+    return {
+      ok: false,
+      message:
+        validation.status === 'expired'
+          ? 'This password reset link has expired.'
+          : 'This password reset link is invalid or has already been used.',
+    };
+  }
+
+  await createResetTokenCookie(trimmed, validation.expiresAt);
+  return { ok: true };
 }
 
 /**
