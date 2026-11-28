@@ -355,3 +355,18 @@ export async function confirmPasswordReset(
 
   return { message: payload?.message };
 }
+
+export async function signOut(): Promise<void> {
+  const res = await fetch(`${API_URL}/api/v1/auth/sign-out`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const payload = (await res
+      .json()
+      .catch(() => null)) as ApiResponse | null;
+    console.error('[auth/signOut] Unexpected response:', res.status, payload);
+    throw new Error('Unable to sign out right now. Please try again.');
+  }
+}
