@@ -3,6 +3,7 @@ import { mapUserDtoToUser } from './mappers';
 import type {
   ConfirmPasswordResetRequest,
   ConfirmPasswordResetResponse,
+  RefreshTokenResponse,
   RequestPasswordResetRequest,
   RequestPasswordResetResponse,
   ResendVerificationRequest,
@@ -37,6 +38,7 @@ interface SessionData {
 export async function signIn(input: SignInRequest): Promise<SignInResponse> {
   const res = await fetch(`${API_URL}/api/v1/auth/sign-in`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: input.email,
@@ -120,6 +122,7 @@ export async function verifyEmail(
 ): Promise<VerifyEmailResponse> {
   const res = await fetch(`${API_URL}/api/v1/auth/verify-email`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: input.email,
@@ -360,6 +363,7 @@ export async function signOut(): Promise<void> {
   const res = await fetch(`${API_URL}/api/v1/auth/sign-out`, {
     method: 'POST',
     credentials: 'include',
+    signal: AbortSignal.timeout(8000),
   });
 
   if (!res.ok) {
@@ -369,4 +373,57 @@ export async function signOut(): Promise<void> {
     console.error('[auth/signOut] Unexpected response:', res.status, payload);
     throw new Error('Unable to sign out right now. Please try again.');
   }
+}
+
+export async function refreshToken(): Promise<RefreshTokenResponse> {
+  const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+
+  const payload = (await res
+    .json()
+    .catch(() => null)) as ApiResponse<SessionData> | null;
+
+  if (!res.ok) {
+    if (res.status !== 401) {
+      console.error('[auth/refreshToken] Unexpected response:', res.status, payload);
+    }
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  const accessToken = payload?.data?.accessToken;
+  if (!accessToken) {
+    console.error('[auth/refreshToken] Malformed success payload:', payload);
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  return {
+    accessToken,
+    user: payload.data?.user ? mapUserDtoToUser(payload.data.user) : undefined,
+  };
+}
+
+export async function fetchWithRefresh(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  const res = await fetch(input, {
+    credentials: 'include',
+    ...init,
+  });
+
+  if (res.status !== 401) {
+    return res;
+  }
+
+  const { accessToken } = await refreshToken();
+  const headers = new Headers(init.headers);
+  headers.set('Authorization', `Bearer ${accessToken}`);
+
+  return fetch(input, {
+    credentials: 'include',
+    ...init,
+    headers,
+  });
 }

@@ -21,8 +21,9 @@ export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [hideResetNotice, setHideResetNotice] = useState(false);
 
-  const isPasswordReset = searchParams.get("reset") === "true";
+  const isPasswordReset = searchParams.get("reset") === "true" && !hideResetNotice;
   const rawNext = searchParams.get("next");
   const safeRedirectPath = getSafeRedirectPath(rawNext, DEFAULT_AUTH_REDIRECT);
 
@@ -42,6 +43,7 @@ export function SignInForm() {
 
   const onSubmit = async (data: SignInInput) => {
     setGeneralError(null);
+    setHideResetNotice(true);
     try {
       const { accessToken } = await signIn(data);
       await setSessionAction(accessToken);
@@ -67,15 +69,13 @@ export function SignInForm() {
         </p>
       </div>
 
-      {isPasswordReset ? (
-        <Alert variant="success" className="mb-4">
-          Your password has been updated. Please sign in.
-        </Alert>
-      ) : null}
-
       {generalError ? (
         <Alert variant="error" className="mb-4">
           {generalError}
+        </Alert>
+      ) : isPasswordReset ? (
+        <Alert variant="success" className="mb-4">
+          Your password has been updated. Please sign in.
         </Alert>
       ) : null}
 

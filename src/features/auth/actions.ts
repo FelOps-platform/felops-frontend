@@ -8,6 +8,10 @@ export async function setSessionAction(accessToken: string): Promise<void> {
   await setAuthCookie(accessToken);
 }
 
+export async function clearSessionAction(): Promise<void> {
+  await clearAuthCookie();
+}
+
 export async function logoutAction(): Promise<never> {
   await clearAuthCookie();
   redirect(SIGN_IN_PATH);

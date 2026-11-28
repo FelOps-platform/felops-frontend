@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { RESET_TOKEN_STORAGE_KEY, signOut } from "@/features/auth";
-import { logoutAction } from "@/features/auth/actions";
+import {
+  RESET_TOKEN_STORAGE_KEY,
+  SIGN_IN_PATH,
+  signOut,
+} from "@/features/auth";
+import { clearSessionAction } from "@/features/auth/actions";
 
 export interface SignOutButtonProps {
   className?: string;
 }
 
 export function SignOutButton({ className }: SignOutButtonProps) {
+  const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -20,11 +26,18 @@ export function SignOutButton({ className }: SignOutButtonProps) {
       await signOut();
     } catch (err) {
       console.error(err);
-    } finally {
-      window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY);
     }
 
-    await logoutAction();
+    try {
+      window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY);
+      await clearSessionAction();
+      router.replace(SIGN_IN_PATH);
+      router.refresh();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   return (
