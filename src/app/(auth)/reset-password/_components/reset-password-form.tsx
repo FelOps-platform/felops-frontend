@@ -9,7 +9,6 @@ import { CheckCircle2 } from "lucide-react";
 import { Alert, Button } from "@/components/ui";
 import {
   mapAuthError,
-  resetPassword,
   resetPasswordSchema,
   type ResetPasswordInput,
 } from "@/features/auth";
@@ -47,13 +46,10 @@ export function ResetPasswordForm() {
   });
 
   const onSubmit = async (data: ResetPasswordInput) => {
+    void data;
     setGeneralError(null);
     try {
-      await resetPassword({
-        resetToken: "",
-        newPassword: data.password,
-      });
-
+      // TODO: Wire backend reset-password API call here
       setIsSuccess(true);
       window.setTimeout(() => {
         router.replace("/sign-in?reset=true");

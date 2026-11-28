@@ -7,14 +7,10 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@/components/ui";
 import {
-  AuthApiError,
   DEFAULT_AUTH_REDIRECT,
   getSafeRedirectPath,
   mapAuthError,
-  resendCode,
-  signUp,
   signUpSchema,
-  verifyEmail,
   type SignUpInput,
 } from "@/features/auth";
 import {
@@ -37,16 +33,11 @@ export function SignUpForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [registeredEmail, setRegisteredEmail] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(undefined);
-  const [resendAvailableAt, setResendAvailableAt] = useState<string | undefined>(
-    undefined,
-  );
 
   const {
     register,
     control,
     handleSubmit,
-    setError,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
@@ -69,33 +60,22 @@ export function SignUpForm() {
   const onSubmit = async (data: SignUpInput) => {
     setGeneralError(null);
     try {
-      const response = await signUp({
-        name: data.fullName,
-        email: data.email,
-        password: data.password,
-      });
-
-      setRegisteredEmail(response.email);
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
+      // TODO: Wire backend sign-up API call here
+      setRegisteredEmail(data.email);
       setOtpError(undefined);
       setIsOtpModalOpen(true);
     } catch (err: unknown) {
-      const message = mapAuthError(err);
-      if (err instanceof AuthApiError && err.code === "EMAIL_TAKEN") {
-        setError("email", { type: "server", message }, { shouldFocus: true });
-        return;
-      }
-      setGeneralError(message);
+      setGeneralError(mapAuthError(err));
     }
   };
 
   const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
+    void otpCode;
     setIsVerifyingOtp(true);
     setOtpError(undefined);
 
     try {
-      await verifyEmail({ email: registeredEmail, code: otpCode });
+      // TODO: Wire backend verify-email API call here
       setIsOtpModalOpen(false);
       router.replace(safeRedirectPath);
       router.refresh();
@@ -112,19 +92,8 @@ export function SignUpForm() {
     setOtpError(undefined);
 
     try {
-      const response = await resendCode({
-        email: registeredEmail,
-        purpose: "verify_email",
-      });
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
+      // TODO: Wire backend resend-code API call here
     } catch (err: unknown) {
-      if (err instanceof AuthApiError && err.meta) {
-        if (err.meta.expiresAt) setOtpExpiresAt(err.meta.expiresAt);
-        if (err.meta.resendAvailableAt) {
-          setResendAvailableAt(err.meta.resendAvailableAt);
-        }
-      }
       setOtpError(mapAuthError(err));
     }
   };
@@ -218,8 +187,6 @@ export function SignUpForm() {
         email={registeredEmail}
         isVerifying={isVerifyingOtp}
         error={otpError}
-        expiresAt={otpExpiresAt}
-        resendAvailableAt={resendAvailableAt}
         onClearError={() => setOtpError(undefined)}
         onVerify={handleVerifyOtp}
         onResend={handleResendOtp}
