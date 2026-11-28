@@ -7,8 +7,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@/components/ui";
 import {
+  RESET_TOKEN_STORAGE_KEY,
   forgotPasswordSchema,
   mapAuthError,
+  requestPasswordReset,
+  verifyPasswordReset,
   type ForgotPasswordInput,
 } from "@/features/auth";
 import { AuthField, VerifyOtpModal } from "@/features/auth/components";
@@ -25,6 +28,12 @@ export function ForgotPasswordForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [submittedEmail, setSubmittedEmail] = useState("");
+  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(
+    undefined,
+  );
+  const [resendAvailableAt, setResendAvailableAt] = useState<
+    string | undefined
+  >(undefined);
 
   const {
     register,
@@ -43,11 +52,13 @@ export function ForgotPasswordForm() {
     setGeneralError(null);
     setConfirmationMessage(null);
     try {
-      // TODO: Wire backend forgot-password API call here
+      const result = await requestPasswordReset({ email: data.email });
       setSubmittedEmail(data.email);
       setConfirmationMessage(
         "If an account exists for that email, we've sent a verification code.",
       );
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
       setOtpError(undefined);
       setIsOtpModalOpen(true);
     } catch (err: unknown) {
@@ -56,12 +67,15 @@ export function ForgotPasswordForm() {
   };
 
   const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
-    void otpCode;
     setIsVerifyingOtp(true);
     setOtpError(undefined);
 
     try {
-      // TODO: Wire backend verify-reset-code API call here
+      const { resetToken } = await verifyPasswordReset({
+        email: submittedEmail,
+        code: otpCode,
+      });
+      window.sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, resetToken);
       setIsOtpModalOpen(false);
       router.push("/reset-password");
       router.refresh();
@@ -78,7 +92,9 @@ export function ForgotPasswordForm() {
     setOtpError(undefined);
 
     try {
-      // TODO: Wire backend resend-code API call here
+      const result = await requestPasswordReset({ email: submittedEmail });
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
     } catch (err: unknown) {
       setOtpError(mapAuthError(err));
     }
@@ -148,6 +164,8 @@ export function ForgotPasswordForm() {
         description="Enter the 6-digit code sent to"
         isVerifying={isVerifyingOtp}
         error={otpError}
+        expiresAt={otpExpiresAt}
+        resendAvailableAt={resendAvailableAt}
         onClearError={() => setOtpError(undefined)}
         onVerify={handleVerifyOtp}
         onResend={handleResendOtp}

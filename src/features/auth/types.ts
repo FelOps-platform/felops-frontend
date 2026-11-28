@@ -55,3 +55,27 @@ export interface ResendVerificationRequest {
 }
 
 export type ResendVerificationResponse = SignUpResponse;
+
+export interface RequestPasswordResetRequest {
+  email: string;
+}
+
+export type RequestPasswordResetResponse = SignUpResponse;
+
+export interface VerifyPasswordResetRequest {
+  email: string;
+  code: string;
+}
+
+export interface VerifyPasswordResetResponse {
+  resetToken: string;
+}
+
+export interface ConfirmPasswordResetRequest {
+  resetToken: string;
+  newPassword: string;
+}
+
+export interface ConfirmPasswordResetResponse {
+  message?: string;
+}
