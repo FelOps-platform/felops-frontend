@@ -1,37 +1,35 @@
+import { OTP_EXPIRY_MS } from './constants';
 import { mapUserDtoToUser } from './mappers';
-import type { SignInRequest, SignInResponse, UserDto } from './types';
+import type {
+  ResendVerificationRequest,
+  ResendVerificationResponse,
+  SignInRequest,
+  SignInResponse,
+  SignUpRequest,
+  SignUpResponse,
+  UserDto,
+  VerifyEmailRequest,
+  VerifyEmailResponse,
+} from './types';
 
-interface SignInApiPayload {
-  data?: {
-    accessToken?: string;
-    user?: UserDto;
-  };
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+
+interface ApiResponse<T = unknown> {
+  data?: T;
   message?: string;
   error?: {
     code?: string;
     message?: string;
-    details?: unknown;
   };
 }
 
-function getSignInErrorMessage(status: number): string {
-  if (status === 401) return 'Invalid email or password';
-  if (status === 403) {
-    return 'Please verify your email address before signing in.';
-  }
-  if (status === 429) {
-    return 'Too many attempts. Please wait a moment before trying again.';
-  }
-  return 'Unable to sign in right now. Please try again.';
+interface SessionData {
+  accessToken?: string;
+  user?: UserDto;
 }
 
 export async function signIn(input: SignInRequest): Promise<SignInResponse> {
-  const baseUrl = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
-  if (!baseUrl) {
-    throw new Error('Unable to sign in right now. Please try again.');
-  }
-
-  const res = await fetch(`${baseUrl}/api/v1/auth/sign-in`, {
+  const res = await fetch(`${API_URL}/api/v1/auth/sign-in`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -42,13 +40,20 @@ export async function signIn(input: SignInRequest): Promise<SignInResponse> {
 
   const payload = (await res
     .json()
-    .catch(() => null)) as SignInApiPayload | null;
+    .catch(() => null)) as ApiResponse<SessionData> | null;
 
   if (!res.ok) {
-    if (res.status !== 401 && res.status !== 403 && res.status !== 429) {
-      console.error('[auth/signIn] Unexpected response:', res.status, payload);
+    if (res.status === 401) throw new Error('Invalid email or password');
+    if (res.status === 403) {
+      throw new Error('Please verify your email address before signing in.');
     }
-    throw new Error(getSignInErrorMessage(res.status));
+    if (res.status === 429) {
+      throw new Error(
+        'Too many attempts. Please wait a moment before trying again.',
+      );
+    }
+    console.error('[auth/signIn] Unexpected response:', res.status, payload);
+    throw new Error('Unable to sign in right now. Please try again.');
   }
 
   const accessToken = payload?.data?.accessToken;
@@ -62,5 +67,138 @@ export async function signIn(input: SignInRequest): Promise<SignInResponse> {
   return {
     accessToken,
     user: mapUserDtoToUser(userDto),
+  };
+}
+
+export async function signUp(input: SignUpRequest): Promise<SignUpResponse> {
+  const res = await fetch(`${API_URL}/api/v1/auth/sign-up`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: input.name,
+      email: input.email,
+      password: input.password,
+    }),
+  });
+
+  const payload = (await res.json().catch(() => null)) as ApiResponse<{
+    expiresAt?: string;
+    resendAvailableAt?: string;
+  }> | null;
+
+  if (!res.ok) {
+    const code = payload?.error?.code;
+    if (res.status === 409 || code === 'EMAIL_TAKEN' || code === 'EMAIL_EXISTS') {
+      throw new Error('An account with this email already exists.');
+    }
+    if (res.status === 429) {
+      throw new Error(
+        'Too many attempts. Please wait a moment before trying again.',
+      );
+    }
+    console.error('[auth/signUp] Unexpected response:', res.status, payload);
+    throw new Error(
+      'Unable to create your account right now. Please try again.',
+    );
+  }
+
+  return {
+    message: payload?.message,
+    expiresAt: new Date(Date.now() + OTP_EXPIRY_MS).toISOString(),
+    resendAvailableAt: payload?.data?.resendAvailableAt,
+  };
+}
+
+export async function verifyEmail(
+  input: VerifyEmailRequest,
+): Promise<VerifyEmailResponse> {
+  const res = await fetch(`${API_URL}/api/v1/auth/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: input.email,
+      code: input.code,
+      password: input.password,
+    }),
+  });
+
+  const payload = (await res
+    .json()
+    .catch(() => null)) as ApiResponse<SessionData> | null;
+
+  if (!res.ok) {
+    const code = payload?.error?.code;
+    if (code === 'OTP_EXPIRED' || code === 'CODE_EXPIRED') {
+      throw new Error('Verification code has expired. Please request a new one.');
+    }
+    if (
+      res.status === 401 ||
+      code === 'OTP_INVALID' ||
+      code === 'INVALID_OTP' ||
+      code === 'INVALID_CODE'
+    ) {
+      throw new Error('Invalid or expired verification code.');
+    }
+    if (res.status === 403) {
+      throw new Error('Verification is not allowed for this account.');
+    }
+    if (res.status === 429) {
+      throw new Error(
+        'Too many verification attempts. Please wait before trying again.',
+      );
+    }
+    console.error('[auth/verifyEmail] Unexpected response:', res.status, payload);
+    throw new Error('Unable to verify your email right now. Please try again.');
+  }
+
+  const accessToken = payload?.data?.accessToken;
+  const userDto = payload?.data?.user;
+
+  if (!accessToken || !userDto) {
+    console.error('[auth/verifyEmail] Malformed success payload:', payload);
+    throw new Error('Unable to verify your email right now. Please try again.');
+  }
+
+  return {
+    accessToken,
+    user: mapUserDtoToUser(userDto),
+  };
+}
+
+export async function resendVerification(
+  input: ResendVerificationRequest,
+): Promise<ResendVerificationResponse> {
+  const res = await fetch(`${API_URL}/api/v1/auth/resend-verification`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: input.email,
+    }),
+  });
+
+  const payload = (await res.json().catch(() => null)) as ApiResponse<{
+    resendAvailableAt?: string;
+  }> | null;
+
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error(
+        'Too many attempts. Please wait a moment before trying again.',
+      );
+    }
+    console.error(
+      '[auth/resendVerification] Unexpected response:',
+      res.status,
+      payload,
+    );
+    throw new Error(
+      'Unable to resend verification code right now. Please try again.',
+    );
+  }
+
+  return {
+    message: payload?.message,
+    expiresAt: new Date(Date.now() + OTP_EXPIRY_MS).toISOString(),
+    resendAvailableAt: payload?.data?.resendAvailableAt,
   };
 }

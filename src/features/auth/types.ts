@@ -29,3 +29,29 @@ export interface SignInResponse {
   accessToken: string;
   user: User;
 }
+
+export interface SignUpRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface SignUpResponse {
+  message?: string;
+  expiresAt?: string;
+  resendAvailableAt?: string;
+}
+
+export interface VerifyEmailRequest {
+  email: string;
+  code: string;
+  password: string;
+}
+
+export type VerifyEmailResponse = SignInResponse;
+
+export interface ResendVerificationRequest {
+  email: string;
+}
+
+export type ResendVerificationResponse = SignUpResponse;

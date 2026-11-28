@@ -10,9 +10,13 @@ import {
   DEFAULT_AUTH_REDIRECT,
   getSafeRedirectPath,
   mapAuthError,
+  resendVerification,
+  signUp,
   signUpSchema,
+  verifyEmail,
   type SignUpInput,
 } from "@/features/auth";
+import { setSessionAction } from "@/features/auth/actions";
 import {
   AuthField,
   PasswordField,
@@ -33,6 +37,13 @@ export function SignUpForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [registeredEmail, setRegisteredEmail] = useState("");
+  const [registeredPassword, setRegisteredPassword] = useState("");
+  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(
+    undefined,
+  );
+  const [resendAvailableAt, setResendAvailableAt] = useState<
+    string | undefined
+  >(undefined);
 
   const {
     register,
@@ -60,8 +71,15 @@ export function SignUpForm() {
   const onSubmit = async (data: SignUpInput) => {
     setGeneralError(null);
     try {
-      // TODO: Wire backend sign-up API call here
+      const result = await signUp({
+        name: data.fullName,
+        email: data.email,
+        password: data.password,
+      });
       setRegisteredEmail(data.email);
+      setRegisteredPassword(data.password);
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
       setOtpError(undefined);
       setIsOtpModalOpen(true);
     } catch (err: unknown) {
@@ -70,12 +88,17 @@ export function SignUpForm() {
   };
 
   const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
-    void otpCode;
     setIsVerifyingOtp(true);
     setOtpError(undefined);
 
     try {
-      // TODO: Wire backend verify-email API call here
+      const { accessToken } = await verifyEmail({
+        email: registeredEmail,
+        code: otpCode,
+        password: registeredPassword,
+      });
+      await setSessionAction(accessToken);
+      setRegisteredPassword("");
       setIsOtpModalOpen(false);
       router.replace(safeRedirectPath);
       router.refresh();
@@ -92,7 +115,9 @@ export function SignUpForm() {
     setOtpError(undefined);
 
     try {
-      // TODO: Wire backend resend-code API call here
+      const result = await resendVerification({ email: registeredEmail });
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
     } catch (err: unknown) {
       setOtpError(mapAuthError(err));
     }
@@ -187,6 +212,8 @@ export function SignUpForm() {
         email={registeredEmail}
         isVerifying={isVerifyingOtp}
         error={otpError}
+        expiresAt={otpExpiresAt}
+        resendAvailableAt={resendAvailableAt}
         onClearError={() => setOtpError(undefined)}
         onVerify={handleVerifyOtp}
         onResend={handleResendOtp}
