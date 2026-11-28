@@ -11,6 +11,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui";
+import { SignOutButton } from "@/features/auth/components";
 import {
   getUserWorkspaces,
   getWorkspaceInitials,
@@ -70,13 +71,16 @@ export function WorkspacesView({ userId }: WorkspacesViewProps) {
 
   return (
     <div className="w-full">
-      <div className="mb-6">
-        <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-secondary-50">
-          Workspaces
-        </h2>
-        <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-          Select a workspace to continue or create a new one
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-secondary-50">
+            Workspaces
+          </h2>
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+            Select a workspace to continue or create a new one
+          </p>
+        </div>
+        <SignOutButton />
       </div>
 
       {/* State 1: Loading Skeleton */}

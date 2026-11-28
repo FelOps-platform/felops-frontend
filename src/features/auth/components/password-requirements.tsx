@@ -11,8 +11,8 @@ interface PasswordRule {
 const PASSWORD_RULES: readonly PasswordRule[] = [
   {
     id: "length",
-    label: "8 to 72 characters",
-    test: (value) => value.length >= 8 && value.length <= 72,
+    label: "12 to 72 characters",
+    test: (value) => value.length >= 12 && value.length <= 72,
   },
   {
     id: "uppercase",

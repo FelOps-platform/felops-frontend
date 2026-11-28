@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SignOutButton } from "@/features/auth/components";
 import { getWorkspaceInitials } from "@/features/workspaces";
 import {
   LayoutDashboard,
@@ -286,6 +287,8 @@ function WorkspaceSidebarContent({
               <CreditCard className="w-4 h-4 shrink-0" />
               <span>Billing</span>
             </Link>
+
+            <SignOutButton className="w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm text-secondary-50 hover:bg-neutral-900/60 transition-colors disabled:opacity-50 cursor-pointer" />
           </nav>
         </div>
       </div>

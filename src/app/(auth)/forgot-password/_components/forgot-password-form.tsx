@@ -7,12 +7,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@/components/ui";
 import {
-  AuthApiError,
-  forgotPassword,
+  RESET_TOKEN_STORAGE_KEY,
   forgotPasswordSchema,
   mapAuthError,
-  resendCode,
-  verifyResetCode,
+  requestPasswordReset,
+  verifyPasswordReset,
   type ForgotPasswordInput,
 } from "@/features/auth";
 import { AuthField, VerifyOtpModal } from "@/features/auth/components";
@@ -29,10 +28,12 @@ export function ForgotPasswordForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [submittedEmail, setSubmittedEmail] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(undefined);
-  const [resendAvailableAt, setResendAvailableAt] = useState<string | undefined>(
+  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(
     undefined,
   );
+  const [resendAvailableAt, setResendAvailableAt] = useState<
+    string | undefined
+  >(undefined);
 
   const {
     register,
@@ -51,14 +52,13 @@ export function ForgotPasswordForm() {
     setGeneralError(null);
     setConfirmationMessage(null);
     try {
-      const response = await forgotPassword({ email: data.email });
-
+      const result = await requestPasswordReset({ email: data.email });
       setSubmittedEmail(data.email);
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
       setConfirmationMessage(
         "If an account exists for that email, we've sent a verification code.",
       );
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
       setOtpError(undefined);
       setIsOtpModalOpen(true);
     } catch (err: unknown) {
@@ -71,13 +71,12 @@ export function ForgotPasswordForm() {
     setOtpError(undefined);
 
     try {
-      await verifyResetCode({
+      const { resetToken } = await verifyPasswordReset({
         email: submittedEmail,
         code: otpCode,
       });
-
+      window.sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, resetToken);
       setIsOtpModalOpen(false);
-      // Reset token is persisted in an httpOnly cookie; keep email and token out of the URL
       router.push("/reset-password");
       router.refresh();
       return true;
@@ -93,19 +92,10 @@ export function ForgotPasswordForm() {
     setOtpError(undefined);
 
     try {
-      const response = await resendCode({
-        email: submittedEmail,
-        purpose: "reset_password",
-      });
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
+      const result = await requestPasswordReset({ email: submittedEmail });
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
     } catch (err: unknown) {
-      if (err instanceof AuthApiError && err.meta) {
-        if (err.meta.expiresAt) setOtpExpiresAt(err.meta.expiresAt);
-        if (err.meta.resendAvailableAt) {
-          setResendAvailableAt(err.meta.resendAvailableAt);
-        }
-      }
       setOtpError(mapAuthError(err));
     }
   };

@@ -7,39 +7,23 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@/components/ui";
 import {
-  AuthApiError,
   DEFAULT_AUTH_REDIRECT,
   getSafeRedirectPath,
   mapAuthError,
-  resendCode,
   signIn,
   signInSchema,
-  verifyEmail,
   type SignInInput,
 } from "@/features/auth";
-import {
-  AuthField,
-  PasswordField,
-  VerifyOtpModal,
-} from "@/features/auth/components";
+import { setSessionAction } from "@/features/auth/actions";
+import { AuthField, PasswordField } from "@/features/auth/components";
 
 export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [hideResetNotice, setHideResetNotice] = useState(false);
 
-  // Resume verification state for unverified accounts
-  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [otpError, setOtpError] = useState<string | undefined>(undefined);
-  const [unverifiedEmail, setUnverifiedEmail] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(undefined);
-  const [resendAvailableAt, setResendAvailableAt] = useState<string | undefined>(
-    undefined,
-  );
-
-  const isPasswordReset = searchParams.get("reset") === "true";
-  const isSessionExpired = searchParams.get("reason") === "expired";
+  const isPasswordReset = searchParams.get("reset") === "true" && !hideResetNotice;
   const rawNext = searchParams.get("next");
   const safeRedirectPath = getSafeRedirectPath(rawNext, DEFAULT_AUTH_REDIRECT);
 
@@ -59,59 +43,14 @@ export function SignInForm() {
 
   const onSubmit = async (data: SignInInput) => {
     setGeneralError(null);
+    setHideResetNotice(true);
     try {
-      await signIn(data);
+      const { accessToken } = await signIn(data);
+      await setSessionAction(accessToken);
       router.replace(safeRedirectPath);
       router.refresh();
     } catch (err: unknown) {
-      if (err instanceof AuthApiError && err.code === "EMAIL_NOT_VERIFIED") {
-        setUnverifiedEmail(data.email);
-        setOtpExpiresAt(err.meta?.expiresAt);
-        setResendAvailableAt(err.meta?.resendAvailableAt);
-        setOtpError(undefined);
-        setIsOtpModalOpen(true);
-        return;
-      }
       setGeneralError(mapAuthError(err));
-    }
-  };
-
-  const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
-    setIsVerifyingOtp(true);
-    setOtpError(undefined);
-
-    try {
-      await verifyEmail({ email: unverifiedEmail, code: otpCode });
-      setIsOtpModalOpen(false);
-      router.replace(safeRedirectPath);
-      router.refresh();
-      return true;
-    } catch (err: unknown) {
-      setOtpError(mapAuthError(err));
-      return false;
-    } finally {
-      setIsVerifyingOtp(false);
-    }
-  };
-
-  const handleResendOtp = async () => {
-    setOtpError(undefined);
-
-    try {
-      const response = await resendCode({
-        email: unverifiedEmail,
-        purpose: "verify_email",
-      });
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
-    } catch (err: unknown) {
-      if (err instanceof AuthApiError && err.meta) {
-        if (err.meta.expiresAt) setOtpExpiresAt(err.meta.expiresAt);
-        if (err.meta.resendAvailableAt) {
-          setResendAvailableAt(err.meta.resendAvailableAt);
-        }
-      }
-      setOtpError(mapAuthError(err));
     }
   };
 
@@ -130,21 +69,13 @@ export function SignInForm() {
         </p>
       </div>
 
-      {isPasswordReset ? (
-        <Alert variant="success" className="mb-4">
-          Your password has been updated. Please sign in.
-        </Alert>
-      ) : null}
-
-      {isSessionExpired && !generalError ? (
-        <Alert variant="warning" className="mb-4">
-          Your session has expired. Please sign in again.
-        </Alert>
-      ) : null}
-
       {generalError ? (
         <Alert variant="error" className="mb-4">
           {generalError}
+        </Alert>
+      ) : isPasswordReset ? (
+        <Alert variant="success" className="mb-4">
+          Your password has been updated. Please sign in.
         </Alert>
       ) : null}
 
@@ -198,21 +129,6 @@ export function SignInForm() {
           </Link>
         </div>
       </form>
-
-      <VerifyOtpModal
-        isOpen={isOtpModalOpen}
-        onClose={() => setIsOtpModalOpen(false)}
-        email={unverifiedEmail}
-        title="Verify your email"
-        description="Your account is not verified yet. Enter the 6-digit code sent to"
-        isVerifying={isVerifyingOtp}
-        error={otpError}
-        expiresAt={otpExpiresAt}
-        resendAvailableAt={resendAvailableAt}
-        onClearError={() => setOtpError(undefined)}
-        onVerify={handleVerifyOtp}
-        onResend={handleResendOtp}
-      />
     </div>
   );
 }

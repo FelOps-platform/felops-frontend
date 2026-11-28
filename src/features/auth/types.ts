@@ -1,5 +1,3 @@
-import { ApiError } from '@/lib/api/errors';
-
 export interface User {
   id: string;
   email: string;
@@ -7,11 +5,6 @@ export interface User {
   emailVerified: boolean;
   avatarUrl?: string;
   createdAt: string;
-}
-
-export interface Session {
-  user: User;
-  expiresAt: string;
 }
 
 export interface UserDto {
@@ -27,41 +20,14 @@ export interface UserDto {
   created_at?: string;
 }
 
-export type AuthErrorCode =
-  | 'INVALID_CREDENTIALS'
-  | 'EMAIL_TAKEN'
-  | 'EMAIL_NOT_VERIFIED'
-  | 'OTP_INVALID'
-  | 'OTP_EXPIRED'
-  | 'RATE_LIMITED'
-  | 'NETWORK'
-  | 'UNKNOWN';
-
-export interface AuthApiErrorMeta {
-  expiresAt?: string;
-  resendAvailableAt?: string;
-}
-
-export class AuthApiError extends ApiError<AuthErrorCode> {
-  readonly meta?: AuthApiErrorMeta;
-
-  constructor(
-    message: string,
-    code: AuthErrorCode,
-    status: number,
-    cause?: unknown,
-    meta?: AuthApiErrorMeta
-  ) {
-    super(message, code, status, cause);
-    this.name = 'AuthApiError';
-    this.meta = meta;
-    Object.setPrototypeOf(this, AuthApiError.prototype);
-  }
-}
-
 export interface SignInRequest {
   email: string;
   password: string;
+}
+
+export interface SignInResponse {
+  accessToken: string;
+  user: User;
 }
 
 export interface SignUpRequest {
@@ -71,74 +37,50 @@ export interface SignUpRequest {
 }
 
 export interface SignUpResponse {
-  message: string;
-  email: string;
-  requiresVerification: boolean;
-  expiresAt: string;
-  resendAvailableAt: string;
+  message?: string;
+  expiresAt?: string;
+  resendAvailableAt?: string;
 }
 
 export interface VerifyEmailRequest {
   email: string;
   code: string;
+  password: string;
 }
 
-export type OtpPurpose = 'verify_email' | 'reset_password';
+export type VerifyEmailResponse = SignInResponse;
 
-export interface ResendCodeRequest {
-  email: string;
-  purpose?: OtpPurpose;
-}
-
-export interface ResendCodeResponse {
-  message: string;
-  cooldownSeconds: number;
-  expiresAt: string;
-  resendAvailableAt: string;
-}
-
-export interface ForgotPasswordRequest {
+export interface ResendVerificationRequest {
   email: string;
 }
 
-export interface ForgotPasswordResponse {
-  message: string;
-  expiresAt: string;
-  resendAvailableAt: string;
+export type ResendVerificationResponse = SignUpResponse;
+
+export interface RequestPasswordResetRequest {
+  email: string;
 }
 
-export interface VerifyResetCodeRequest {
+export type RequestPasswordResetResponse = SignUpResponse;
+
+export interface VerifyPasswordResetRequest {
   email: string;
   code: string;
 }
 
-export interface VerifyResetCodeResponse {
+export interface VerifyPasswordResetResponse {
   resetToken: string;
-  expiresAt: string;
 }
 
-export interface ResetPasswordRequest {
+export interface ConfirmPasswordResetRequest {
   resetToken: string;
   newPassword: string;
 }
 
-export interface ResetPasswordResponse {
-  message: string;
+export interface ConfirmPasswordResetResponse {
+  message?: string;
 }
 
-export type TokenValidationStatus = 'valid' | 'expired' | 'used' | 'invalid';
-
-export interface ResetTokenValidation {
-  status: TokenValidationStatus;
-  expiresAt?: string;
-}
-
-export interface InviteDetails {
-  token: string;
-  status: TokenValidationStatus;
-  workspaceId: string;
-  workspaceName: string;
-  inviterName: string;
-  role: 'Owner' | 'Admin' | 'Member';
-  expiresAt: string;
+export interface RefreshTokenResponse {
+  accessToken: string;
+  user?: User;
 }

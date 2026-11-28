@@ -7,16 +7,16 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@/components/ui";
 import {
-  AuthApiError,
   DEFAULT_AUTH_REDIRECT,
   getSafeRedirectPath,
   mapAuthError,
-  resendCode,
+  resendVerification,
   signUp,
   signUpSchema,
   verifyEmail,
   type SignUpInput,
 } from "@/features/auth";
+import { setSessionAction } from "@/features/auth/actions";
 import {
   AuthField,
   PasswordField,
@@ -37,16 +37,18 @@ export function SignUpForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [registeredEmail, setRegisteredEmail] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(undefined);
-  const [resendAvailableAt, setResendAvailableAt] = useState<string | undefined>(
+  const [registeredPassword, setRegisteredPassword] = useState("");
+  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(
     undefined,
   );
+  const [resendAvailableAt, setResendAvailableAt] = useState<
+    string | undefined
+  >(undefined);
 
   const {
     register,
     control,
     handleSubmit,
-    setError,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
@@ -69,24 +71,19 @@ export function SignUpForm() {
   const onSubmit = async (data: SignUpInput) => {
     setGeneralError(null);
     try {
-      const response = await signUp({
+      const result = await signUp({
         name: data.fullName,
         email: data.email,
         password: data.password,
       });
-
-      setRegisteredEmail(response.email);
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
+      setRegisteredEmail(data.email);
+      setRegisteredPassword(data.password);
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
       setOtpError(undefined);
       setIsOtpModalOpen(true);
     } catch (err: unknown) {
-      const message = mapAuthError(err);
-      if (err instanceof AuthApiError && err.code === "EMAIL_TAKEN") {
-        setError("email", { type: "server", message }, { shouldFocus: true });
-        return;
-      }
-      setGeneralError(message);
+      setGeneralError(mapAuthError(err));
     }
   };
 
@@ -95,7 +92,13 @@ export function SignUpForm() {
     setOtpError(undefined);
 
     try {
-      await verifyEmail({ email: registeredEmail, code: otpCode });
+      const { accessToken } = await verifyEmail({
+        email: registeredEmail,
+        code: otpCode,
+        password: registeredPassword,
+      });
+      await setSessionAction(accessToken);
+      setRegisteredPassword("");
       setIsOtpModalOpen(false);
       router.replace(safeRedirectPath);
       router.refresh();
@@ -112,19 +115,10 @@ export function SignUpForm() {
     setOtpError(undefined);
 
     try {
-      const response = await resendCode({
-        email: registeredEmail,
-        purpose: "verify_email",
-      });
-      setOtpExpiresAt(response.expiresAt);
-      setResendAvailableAt(response.resendAvailableAt);
+      const result = await resendVerification({ email: registeredEmail });
+      setOtpExpiresAt(result.expiresAt);
+      setResendAvailableAt(result.resendAvailableAt);
     } catch (err: unknown) {
-      if (err instanceof AuthApiError && err.meta) {
-        if (err.meta.expiresAt) setOtpExpiresAt(err.meta.expiresAt);
-        if (err.meta.resendAvailableAt) {
-          setResendAvailableAt(err.meta.resendAvailableAt);
-        }
-      }
       setOtpError(mapAuthError(err));
     }
   };

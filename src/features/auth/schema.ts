@@ -9,12 +9,12 @@ export const emailSchema = z
 
 /**
  * Reusable password validation schema enforcing strong password requirements:
- * - Between 8 and 72 characters (72-byte bcrypt limit)
+ * - Between 12 and 72 characters (72-byte bcrypt limit)
  * - At least one uppercase letter, one lowercase letter, one number, and one special character
  */
 export const passwordSchema = z
   .string()
-  .min(8, 'Password must be at least 8 characters long')
+  .min(12, 'Password must be at least 12 characters long')
   .max(72, 'Password must be 72 characters or fewer')
   .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
   .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
