@@ -12,6 +12,10 @@ const WORKSPACE_ERROR_MESSAGES: Record<WorkspaceErrorCode, string> = {
     'A workspace with this name already exists. Please choose a different name.',
   NOT_FOUND: 'This workspace could not be found.',
   FORBIDDEN: 'You do not have permission to access this workspace.',
+  UNAUTHENTICATED: 'Your session has expired. Please sign in again.',
+  WORKSPACE_LIMIT_REACHED:
+    'You have reached the maximum of 10 owned workspaces.',
+  VALIDATION_ERROR: 'Please check the workspace details and try again.',
   NETWORK:
     'Unable to reach the workspace service. Please check your connection and try again.',
   UNKNOWN: 'Something went wrong while loading workspaces. Please try again.',
@@ -37,18 +41,13 @@ export function getWorkspaceInitials(name: string): string {
   return initials || 'WS';
 }
 
-export function mapWorkspaceDtoToWorkspace(
-  dto: WorkspaceDto,
-  fallbackOwnerId: string = 'usr_demo_001'
-): Workspace {
-  const name = (dto.name ?? '').trim() || 'Untitled Workspace';
+export function mapWorkspaceDtoToWorkspace(dto: WorkspaceDto): Workspace {
   return {
-    id: dto.id ?? `ws_${Date.now()}`,
-    name,
-    agentsCount: Number(dto.agentsCount ?? dto.agents_count ?? 0),
+    id: dto.id,
+    name: dto.name.trim(),
     role: normalizeWorkspaceRole(dto.role),
-    ownerId: dto.ownerId ?? dto.owner_id ?? fallbackOwnerId,
-    createdAt: dto.createdAt ?? dto.created_at ?? new Date().toISOString(),
+    agentsCount: dto.agentsCount,
+    createdAt: dto.createdAt,
   };
 }
 
@@ -63,9 +62,11 @@ export function mapWorkspaceError(error: unknown): string {
   }
 
   if (error instanceof ApiError) {
+    if (error.status === 401) return WORKSPACE_ERROR_MESSAGES.UNAUTHENTICATED;
     if (error.status === 403) return WORKSPACE_ERROR_MESSAGES.FORBIDDEN;
     if (error.status === 404) return WORKSPACE_ERROR_MESSAGES.NOT_FOUND;
     if (error.status === 409) return WORKSPACE_ERROR_MESSAGES.DUPLICATE_NAME;
+    if (error.status === 422) return WORKSPACE_ERROR_MESSAGES.VALIDATION_ERROR;
     if (error.status === 0 || error.status >= 500) {
       return WORKSPACE_ERROR_MESSAGES.NETWORK;
     }
