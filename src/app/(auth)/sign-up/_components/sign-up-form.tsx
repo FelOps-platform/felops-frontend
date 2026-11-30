@@ -9,14 +9,14 @@ import { Alert, Button } from "@/components/ui";
 import {
   DEFAULT_AUTH_REDIRECT,
   getSafeRedirectPath,
-  mapAuthError,
-  resendVerification,
-  signUp,
   signUpSchema,
-  verifyEmail,
   type SignUpInput,
 } from "@/features/auth";
-import { setSessionAction } from "@/features/auth/actions";
+import {
+  resendVerificationAction,
+  signUpAction,
+  verifyEmailAction,
+} from "@/features/auth/actions";
 import {
   AuthField,
   PasswordField,
@@ -38,12 +38,6 @@ export function SignUpForm() {
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [registeredPassword, setRegisteredPassword] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(
-    undefined,
-  );
-  const [resendAvailableAt, setResendAvailableAt] = useState<
-    string | undefined
-  >(undefined);
 
   const {
     register,
@@ -70,56 +64,50 @@ export function SignUpForm() {
 
   const onSubmit = async (data: SignUpInput) => {
     setGeneralError(null);
-    try {
-      const result = await signUp({
-        name: data.fullName,
-        email: data.email,
-        password: data.password,
-      });
-      setRegisteredEmail(data.email);
-      setRegisteredPassword(data.password);
-      setOtpExpiresAt(result.expiresAt);
-      setResendAvailableAt(result.resendAvailableAt);
-      setOtpError(undefined);
-      setIsOtpModalOpen(true);
-    } catch (err: unknown) {
-      setGeneralError(mapAuthError(err));
+    const result = await signUpAction({
+      name: data.fullName,
+      email: data.email,
+      password: data.password,
+    });
+    if (!result.ok) {
+      setGeneralError(result.error);
+      return;
     }
+
+    setRegisteredEmail(data.email);
+    setRegisteredPassword(data.password);
+    setOtpError(undefined);
+    setIsOtpModalOpen(true);
   };
 
   const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
     setIsVerifyingOtp(true);
     setOtpError(undefined);
 
-    try {
-      const { accessToken } = await verifyEmail({
-        email: registeredEmail,
-        code: otpCode,
-        password: registeredPassword,
-      });
-      await setSessionAction(accessToken);
+    const result = await verifyEmailAction({
+      email: registeredEmail,
+      code: otpCode,
+      password: registeredPassword,
+    });
+    setIsVerifyingOtp(false);
+
+    if (result.ok) {
       setRegisteredPassword("");
       setIsOtpModalOpen(false);
       router.replace(safeRedirectPath);
       router.refresh();
       return true;
-    } catch (err: unknown) {
-      setOtpError(mapAuthError(err));
-      return false;
-    } finally {
-      setIsVerifyingOtp(false);
     }
+
+    setOtpError(result.error);
+    return false;
   };
 
   const handleResendOtp = async () => {
     setOtpError(undefined);
-
-    try {
-      const result = await resendVerification({ email: registeredEmail });
-      setOtpExpiresAt(result.expiresAt);
-      setResendAvailableAt(result.resendAvailableAt);
-    } catch (err: unknown) {
-      setOtpError(mapAuthError(err));
+    const result = await resendVerificationAction({ email: registeredEmail });
+    if (!result.ok) {
+      setOtpError(result.error);
     }
   };
 
@@ -131,10 +119,10 @@ export function SignUpForm() {
     <div className="w-full">
       <div className="mb-6">
         <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-secondary-50">
-          Create Account
+          Create your account
         </h2>
         <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-          Start configuring your AI agents in minutes
+          Securely create your account in seconds.
         </p>
       </div>
 
@@ -192,7 +180,7 @@ export function SignUpForm() {
           isLoading={isSubmitting}
           className="w-full mt-2"
         >
-          {isSubmitting ? "Creating Account..." : "Create Account"}
+          {isSubmitting ? "Creating Account..." : "Sign Up"}
         </Button>
 
         <div className="flex items-center justify-center text-xs text-neutral-400 pt-2 gap-1.5">
@@ -212,8 +200,6 @@ export function SignUpForm() {
         email={registeredEmail}
         isVerifying={isVerifyingOtp}
         error={otpError}
-        expiresAt={otpExpiresAt}
-        resendAvailableAt={resendAvailableAt}
         onClearError={() => setOtpError(undefined)}
         onVerify={handleVerifyOtp}
         onResend={handleResendOtp}

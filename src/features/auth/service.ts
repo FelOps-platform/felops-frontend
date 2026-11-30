@@ -1,4 +1,3 @@
-import { OTP_EXPIRY_MS } from './constants';
 import { mapUserDtoToUser } from './mappers';
 import type {
   ConfirmPasswordResetRequest,
@@ -52,8 +51,8 @@ export async function signIn(input: SignInRequest): Promise<SignInResponse> {
 
   if (!res.ok) {
     if (res.status === 401) throw new Error('Invalid email or password');
-    if (res.status === 403) {
-      throw new Error('Please verify your email address before signing in.');
+    if (res.status === 403 || payload?.error?.code === 'EMAIL_NOT_VERIFIED') {
+      throw new Error('EMAIL_NOT_VERIFIED');
     }
     if (res.status === 429) {
       throw new Error(
@@ -89,14 +88,11 @@ export async function signUp(input: SignUpRequest): Promise<SignUpResponse> {
     }),
   });
 
-  const payload = (await res.json().catch(() => null)) as ApiResponse<{
-    expiresAt?: string;
-    resendAvailableAt?: string;
-  }> | null;
+  const payload = (await res.json().catch(() => null)) as ApiResponse | null;
 
   if (!res.ok) {
     const code = payload?.error?.code;
-    if (res.status === 409 || code === 'EMAIL_TAKEN' || code === 'EMAIL_EXISTS') {
+    if (res.status === 409 || code === 'EMAIL_ALREADY_EXISTS' || code === 'EMAIL_EXISTS') {
       throw new Error('An account with this email already exists.');
     }
     if (res.status === 429) {
@@ -110,11 +106,7 @@ export async function signUp(input: SignUpRequest): Promise<SignUpResponse> {
     );
   }
 
-  return {
-    message: payload?.message,
-    expiresAt: new Date(Date.now() + OTP_EXPIRY_MS).toISOString(),
-    resendAvailableAt: payload?.data?.resendAvailableAt,
-  };
+  return { message: payload?.message };
 }
 
 export async function verifyEmail(
@@ -185,9 +177,7 @@ export async function resendVerification(
     }),
   });
 
-  const payload = (await res.json().catch(() => null)) as ApiResponse<{
-    resendAvailableAt?: string;
-  }> | null;
+  const payload = (await res.json().catch(() => null)) as ApiResponse | null;
 
   if (!res.ok) {
     if (res.status === 429) {
@@ -205,11 +195,7 @@ export async function resendVerification(
     );
   }
 
-  return {
-    message: payload?.message,
-    expiresAt: new Date(Date.now() + OTP_EXPIRY_MS).toISOString(),
-    resendAvailableAt: payload?.data?.resendAvailableAt,
-  };
+  return { message: payload?.message };
 }
 
 export async function requestPasswordReset(
@@ -223,9 +209,7 @@ export async function requestPasswordReset(
     }),
   });
 
-  const payload = (await res.json().catch(() => null)) as ApiResponse<{
-    resendAvailableAt?: string;
-  }> | null;
+  const payload = (await res.json().catch(() => null)) as ApiResponse | null;
 
   if (!res.ok) {
     if (res.status === 429) {
@@ -243,11 +227,7 @@ export async function requestPasswordReset(
     );
   }
 
-  return {
-    message: payload?.message,
-    expiresAt: new Date(Date.now() + OTP_EXPIRY_MS).toISOString(),
-    resendAvailableAt: payload?.data?.resendAvailableAt,
-  };
+  return { message: payload?.message };
 }
 
 export async function verifyPasswordReset(

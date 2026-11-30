@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, Button, Modal } from "@/components/ui";
+import { OTP_EXPIRY_MS, OTP_RESEND_COOLDOWN_MS } from "../constants";
 
 export interface VerifyOtpModalProps {
   isOpen: boolean;
@@ -12,8 +13,6 @@ export interface VerifyOtpModalProps {
   actionText?: string;
   isVerifying?: boolean;
   error?: string;
-  expiresAt?: string;
-  resendAvailableAt?: string;
   onVerify: (otp: string) => Promise<boolean | void> | boolean | void;
   onResend?: () => Promise<void> | void;
   onClearError?: () => void;
@@ -28,21 +27,12 @@ function formatCountdown(seconds: number): string {
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
-function getSecondsUntil(isoTimestamp: string | undefined, nowMs: number): number {
-  if (!isoTimestamp) return 0;
-  const targetMs = new Date(isoTimestamp).getTime();
-  if (Number.isNaN(targetMs)) return 0;
-  return Math.max(0, Math.ceil((targetMs - nowMs) / 1000));
-}
-
 interface VerifyOtpModalBodyProps {
   email: string;
   description: string;
   actionText: string;
   isVerifying: boolean;
   error?: string;
-  expiresAt?: string;
-  resendAvailableAt?: string;
   firstInputRef: React.RefObject<HTMLInputElement | null>;
   onVerify: (otp: string) => Promise<boolean | void> | boolean | void;
   onResend?: () => Promise<void> | void;
@@ -55,8 +45,6 @@ function VerifyOtpModalBody({
   actionText,
   isVerifying,
   error,
-  expiresAt,
-  resendAvailableAt,
   firstInputRef,
   onVerify,
   onResend,
@@ -64,6 +52,12 @@ function VerifyOtpModalBody({
 }: VerifyOtpModalBodyProps) {
   const [otp, setOtp] = useState<string[]>(() => Array(OTP_LENGTH).fill(""));
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [expiresAtMs, setExpiresAtMs] = useState<number>(
+    () => Date.now() + OTP_EXPIRY_MS,
+  );
+  const [resendAvailableAtMs, setResendAvailableAtMs] = useState<number>(
+    () => Date.now() + OTP_RESEND_COOLDOWN_MS,
+  );
   const [isResending, setIsResending] = useState(false);
   const [shakeTrigger, setShakeTrigger] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -75,12 +69,13 @@ function VerifyOtpModalBody({
     return () => window.clearInterval(timer);
   }, []);
 
-  const expirySecondsLeft = expiresAt ? getSecondsUntil(expiresAt, nowMs) : null;
-  const resendSecondsLeft = resendAvailableAt
-    ? getSecondsUntil(resendAvailableAt, nowMs)
-    : 0;
+  const expirySecondsLeft = Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
+  const resendSecondsLeft = Math.max(
+    0,
+    Math.ceil((resendAvailableAtMs - nowMs) / 1000),
+  );
 
-  const isExpired = expirySecondsLeft !== null && expirySecondsLeft <= 0;
+  const isExpired = expirySecondsLeft <= 0;
   const isComplete = otp.every((digit) => digit !== "");
 
   const setInputRef = (el: HTMLInputElement | null, index: number) => {
@@ -228,7 +223,10 @@ function VerifyOtpModalBody({
 
     try {
       await onResend();
-      setNowMs(Date.now());
+      const now = Date.now();
+      setExpiresAtMs(now + OTP_EXPIRY_MS);
+      setResendAvailableAtMs(now + OTP_RESEND_COOLDOWN_MS);
+      setNowMs(now);
     } finally {
       setIsResending(false);
       window.requestAnimationFrame(() => {
@@ -325,13 +323,11 @@ function VerifyOtpModalBody({
           </Button>
         </div>
 
-        {expirySecondsLeft !== null ? (
-          <p className={isExpired ? "text-wrong-600 font-medium" : "text-neutral-500"}>
-            {isExpired
-              ? "Code expired. Please request a new verification code."
-              : `Code expires in ${formatCountdown(expirySecondsLeft)}`}
-          </p>
-        ) : null}
+        <p className={isExpired ? "text-wrong-600 font-medium" : "text-neutral-500"}>
+          {isExpired
+            ? "Code expired. Please request a new verification code."
+            : `Code expires in ${formatCountdown(expirySecondsLeft)}`}
+        </p>
       </div>
     </div>
   );
@@ -346,8 +342,6 @@ export function VerifyOtpModal({
   actionText = "Verify Code",
   isVerifying = false,
   error,
-  expiresAt,
-  resendAvailableAt,
   onVerify,
   onResend,
   onClearError,
@@ -371,8 +365,6 @@ export function VerifyOtpModal({
           actionText={actionText}
           isVerifying={isVerifying}
           error={error}
-          expiresAt={expiresAt}
-          resendAvailableAt={resendAvailableAt}
           firstInputRef={firstInputRef}
           onVerify={onVerify}
           onResend={onResend}

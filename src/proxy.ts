@@ -16,35 +16,56 @@ const AUTH_ENTRY_ROUTES = [
 
 function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
-/**
- * Simple route protection checking for the auth session cookie.
- */
+function isSessionTokenValid(token: string | undefined): boolean {
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) return false;
+
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      '=',
+    );
+    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp * 1000 > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search, searchParams } = request.nextUrl;
-  const hasSessionCookie = Boolean(
-    request.cookies.get(SESSION_COOKIE_NAME)?.value
-  );
+  const sessionToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const hasValidSession = isSessionTokenValid(sessionToken);
 
-  if (matchesPrefix(pathname, PROTECTED_PREFIXES) && !hasSessionCookie) {
+  if (matchesPrefix(pathname, PROTECTED_PREFIXES) && !hasValidSession) {
     const nextPath = getSafeRedirectPath(`${pathname}${search}`);
     const signInUrl = new URL(SIGN_IN_PATH, request.url);
     signInUrl.searchParams.set('next', nextPath);
-    return NextResponse.redirect(signInUrl);
+    const response = NextResponse.redirect(signInUrl);
+    if (sessionToken) response.cookies.delete(SESSION_COOKIE_NAME);
+    return response;
   }
 
-  if (matchesPrefix(pathname, AUTH_ENTRY_ROUTES) && hasSessionCookie) {
+  if (matchesPrefix(pathname, AUTH_ENTRY_ROUTES) && hasValidSession) {
     const safeTarget = getSafeRedirectPath(
       searchParams.get('next'),
-      DEFAULT_AUTH_REDIRECT
+      DEFAULT_AUTH_REDIRECT,
     );
     return NextResponse.redirect(new URL(safeTarget, request.url));
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (sessionToken && !hasValidSession) {
+    response.cookies.delete(SESSION_COOKIE_NAME);
+  }
+  return response;
 }
 
 export const config = {
