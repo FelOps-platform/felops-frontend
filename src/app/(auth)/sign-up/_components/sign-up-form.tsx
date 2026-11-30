@@ -37,11 +37,12 @@ export function SignUpForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [registeredEmail, setRegisteredEmail] = useState("");
-  const [registeredPassword, setRegisteredPassword] = useState("");
 
   const {
     register,
     control,
+    getValues,
+    resetField,
     handleSubmit,
     formState: { errors, isSubmitting, isSubmitted },
   } = useForm<SignUpInput>({
@@ -75,7 +76,6 @@ export function SignUpForm() {
     }
 
     setRegisteredEmail(data.email);
-    setRegisteredPassword(data.password);
     setOtpError(undefined);
     setIsOtpModalOpen(true);
   };
@@ -87,12 +87,12 @@ export function SignUpForm() {
     const result = await verifyEmailAction({
       email: registeredEmail,
       code: otpCode,
-      password: registeredPassword,
+      password: getValues("password"),
     });
     setIsVerifyingOtp(false);
 
     if (result.ok) {
-      setRegisteredPassword("");
+      resetField("password");
       setIsOtpModalOpen(false);
       router.replace(safeRedirectPath);
       router.refresh();

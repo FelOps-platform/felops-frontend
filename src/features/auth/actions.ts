@@ -3,13 +3,29 @@
 import { redirect } from 'next/navigation';
 import { SIGN_IN_PATH } from './constants';
 import { mapAuthError } from './mappers';
-import { resendVerification, signIn, signUp, verifyEmail } from './service';
-import { clearAuthCookie, setAuthCookie } from './session.server';
+import {
+  confirmPasswordReset,
+  requestPasswordReset,
+  resendVerification,
+  signIn,
+  signUp,
+  verifyEmail,
+  verifyPasswordReset,
+} from './service';
+import {
+  clearAuthCookie,
+  clearResetTokenCookie,
+  getResetTokenCookie,
+  setAuthCookie,
+  setResetTokenCookie,
+} from './session.server';
 import type {
+  RequestPasswordResetRequest,
   ResendVerificationRequest,
   SignInRequest,
   SignUpRequest,
   VerifyEmailRequest,
+  VerifyPasswordResetRequest,
 } from './types';
 
 export type AuthActionResult =
@@ -64,11 +80,55 @@ export async function resendVerificationAction(
   }
 }
 
+export async function requestPasswordResetAction(
+  input: RequestPasswordResetRequest,
+): Promise<AuthActionResult> {
+  try {
+    await requestPasswordReset(input);
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: mapAuthError(err) };
+  }
+}
+
+export async function verifyPasswordResetAction(
+  input: VerifyPasswordResetRequest,
+): Promise<AuthActionResult> {
+  try {
+    const { resetToken } = await verifyPasswordReset(input);
+    await setResetTokenCookie(resetToken);
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: mapAuthError(err) };
+  }
+}
+
+export async function confirmPasswordResetAction(
+  newPassword: string,
+): Promise<AuthActionResult> {
+  const resetToken = await getResetTokenCookie();
+  if (!resetToken) {
+    return {
+      ok: false,
+      error:
+        'Your reset session has expired. Please request a new verification code.',
+    };
+  }
+
+  try {
+    await confirmPasswordReset({ resetToken, newPassword });
+    await clearResetTokenCookie();
+    return { ok: true };
+  } catch (err: unknown) {
+    return { ok: false, error: mapAuthError(err) };
+  }
+}
+
 export async function clearSessionAction(): Promise<void> {
-  await clearAuthCookie();
+  await Promise.all([clearAuthCookie(), clearResetTokenCookie()]);
 }
 
 export async function logoutAction(): Promise<never> {
-  await clearAuthCookie();
+  await Promise.all([clearAuthCookie(), clearResetTokenCookie()]);
   redirect(SIGN_IN_PATH);
 }

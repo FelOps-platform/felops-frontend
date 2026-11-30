@@ -32,7 +32,6 @@ export function SignInForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [pendingEmail, setPendingEmail] = useState("");
-  const [pendingPassword, setPendingPassword] = useState("");
 
   const isPasswordReset = searchParams.get("reset") === "true" && !hideResetNotice;
   const rawNext = searchParams.get("next");
@@ -40,6 +39,8 @@ export function SignInForm() {
 
   const {
     register,
+    getValues,
+    resetField,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<SignInInput>({
@@ -64,7 +65,6 @@ export function SignInForm() {
 
     if (result.unverified) {
       setPendingEmail(data.email);
-      setPendingPassword(data.password);
       setOtpError(undefined);
       setIsOtpModalOpen(true);
       return;
@@ -79,12 +79,12 @@ export function SignInForm() {
     const result = await verifyEmailAction({
       email: pendingEmail,
       code: otpCode,
-      password: pendingPassword,
+      password: getValues("password"),
     });
     setIsVerifyingOtp(false);
 
     if (result.ok) {
-      setPendingPassword("");
+      resetField("password");
       setIsOtpModalOpen(false);
       router.replace(safeRedirectPath);
       router.refresh();
@@ -184,7 +184,7 @@ export function SignInForm() {
         isOpen={isOtpModalOpen}
         onClose={() => {
           setIsOtpModalOpen(false);
-          setPendingPassword("");
+          resetField("password");
         }}
         email={pendingEmail}
         isVerifying={isVerifyingOtp}

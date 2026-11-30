@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import {
-  RESET_TOKEN_STORAGE_KEY,
+  AUTH_BROADCAST_CHANNEL,
   SIGN_IN_PATH,
   signOut,
 } from "@/features/auth";
@@ -18,23 +18,47 @@ export function SignOutButton({ className }: SignOutButtonProps) {
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === "SIGNED_OUT") {
+        window.location.replace(SIGN_IN_PATH);
+      }
+    };
+    return () => channel.close();
+  }, []);
+
   const handleSignOut = async () => {
     if (isSigningOut) return;
     setIsSigningOut(true);
 
     try {
-      await signOut();
-    } catch (err) {
-      console.error(err);
-    }
-
-    try {
-      window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY);
-      await clearSessionAction();
-      router.replace(SIGN_IN_PATH);
-      router.refresh();
-    } catch (err) {
-      console.error(err);
+      await Promise.allSettled([signOut(), clearSessionAction()]);
+      try {
+        window.sessionStorage.clear();
+      } catch {
+        // Ignore storage restrictions
+      }
+      try {
+        const channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+        channel.postMessage({ type: "SIGNED_OUT" });
+        channel.close();
+      } catch {
+        // Ignore if BroadcastChannel is unavailable
+      }
+      try {
+        router.replace(SIGN_IN_PATH);
+        router.refresh();
+      } catch {
+        window.location.replace(SIGN_IN_PATH);
+        return;
+      }
+      window.setTimeout(() => {
+        if (window.location.pathname !== SIGN_IN_PATH) {
+          window.location.replace(SIGN_IN_PATH);
+        }
+      }, 1000);
     } finally {
       setIsSigningOut(false);
     }
