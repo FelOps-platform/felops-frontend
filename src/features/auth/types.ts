@@ -77,8 +77,3 @@ export interface ConfirmPasswordResetRequest {
 export interface ConfirmPasswordResetResponse {
   message?: string;
 }
-
-export interface RefreshTokenResponse {
-  accessToken: string;
-  user?: User;
-}

@@ -1,8 +1,17 @@
+import 'server-only';
+import { redirect } from 'next/navigation';
+import { REFRESH_COOKIE_NAME, SIGN_IN_PATH } from './constants';
 import { mapUserDtoToUser } from './mappers';
+import {
+  clearAllAuthCookies,
+  getAuthCookie,
+  getRefreshCookie,
+  setAuthCookie,
+  setRefreshCookie,
+} from './session.server';
 import type {
   ConfirmPasswordResetRequest,
   ConfirmPasswordResetResponse,
-  RefreshTokenResponse,
   RequestPasswordResetRequest,
   RequestPasswordResetResponse,
   ResendVerificationRequest,
@@ -31,13 +40,105 @@ interface ApiResponse<T = unknown> {
 
 interface SessionData {
   accessToken?: string;
+  refreshToken?: string;
   user?: UserDto;
 }
 
-export async function signIn(input: SignInRequest): Promise<SignInResponse> {
+export interface AuthSessionWithRefresh extends SignInResponse {
+  refreshToken?: string;
+}
+
+function extractRefreshToken(
+  res: Response,
+  payload: ApiResponse<SessionData> | null,
+): string | undefined {
+  if (payload?.data?.refreshToken) {
+    return payload.data.refreshToken;
+  }
+  const setCookies = res.headers.getSetCookie?.() ?? [];
+  for (const header of setCookies) {
+    const match = header.match(
+      new RegExp(`(?:^|;\\s*)${REFRESH_COOKIE_NAME}=([^;]+)`),
+    );
+    if (match?.[1]) return match[1];
+  }
+  return undefined;
+}
+
+async function tryRefreshSession(): Promise<string | null> {
+  const refreshToken = await getRefreshCookie();
+  if (!refreshToken) return null;
+
+  const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+    method: 'POST',
+    headers: {
+      Cookie: `${REFRESH_COOKIE_NAME}=${refreshToken}`,
+    },
+    cache: 'no-store',
+  });
+
+  if (!res.ok) return null;
+
+  const payload = (await res
+    .json()
+    .catch(() => null)) as ApiResponse<SessionData> | null;
+  const newAccessToken = payload?.data?.accessToken;
+  if (!newAccessToken) return null;
+
+  await setAuthCookie(newAccessToken);
+  const rotatedRefresh = extractRefreshToken(res, payload);
+  if (rotatedRefresh) {
+    await setRefreshCookie(rotatedRefresh);
+  }
+
+  return newAccessToken;
+}
+
+export async function authFetch(
+  pathOrUrl: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const url = pathOrUrl.startsWith('http')
+    ? pathOrUrl
+    : `${API_URL}${pathOrUrl}`;
+  const accessToken = await getAuthCookie();
+
+  const headers = new Headers(init.headers);
+  if (accessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  const res = await fetch(url, {
+    cache: 'no-store',
+    ...init,
+    headers,
+  });
+
+  if (res.status !== 401) {
+    return res;
+  }
+
+  const nextToken = await tryRefreshSession();
+  if (!nextToken) {
+    await clearAllAuthCookies();
+    redirect(SIGN_IN_PATH);
+  }
+
+  const retryHeaders = new Headers(init.headers);
+  retryHeaders.set('Authorization', `Bearer ${nextToken}`);
+
+  return fetch(url, {
+    cache: 'no-store',
+    ...init,
+    headers: retryHeaders,
+  });
+}
+
+export async function signIn(
+  input: SignInRequest,
+): Promise<AuthSessionWithRefresh> {
   const res = await fetch(`${API_URL}/api/v1/auth/sign-in`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: input.email,
@@ -73,6 +174,7 @@ export async function signIn(input: SignInRequest): Promise<SignInResponse> {
 
   return {
     accessToken,
+    refreshToken: extractRefreshToken(res, payload),
     user: mapUserDtoToUser(userDto),
   };
 }
@@ -92,7 +194,11 @@ export async function signUp(input: SignUpRequest): Promise<SignUpResponse> {
 
   if (!res.ok) {
     const code = payload?.error?.code;
-    if (res.status === 409 || code === 'EMAIL_ALREADY_EXISTS' || code === 'EMAIL_EXISTS') {
+    if (
+      res.status === 409 ||
+      code === 'EMAIL_ALREADY_EXISTS' ||
+      code === 'EMAIL_EXISTS'
+    ) {
       throw new Error('An account with this email already exists.');
     }
     if (res.status === 429) {
@@ -111,10 +217,9 @@ export async function signUp(input: SignUpRequest): Promise<SignUpResponse> {
 
 export async function verifyEmail(
   input: VerifyEmailRequest,
-): Promise<VerifyEmailResponse> {
+): Promise<VerifyEmailResponse & { refreshToken?: string }> {
   const res = await fetch(`${API_URL}/api/v1/auth/verify-email`, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email: input.email,
@@ -162,6 +267,7 @@ export async function verifyEmail(
 
   return {
     accessToken,
+    refreshToken: extractRefreshToken(res, payload),
     user: mapUserDtoToUser(userDto),
   };
 }
@@ -340,9 +446,22 @@ export async function confirmPasswordReset(
 }
 
 export async function signOut(): Promise<void> {
+  const [accessToken, refreshToken] = await Promise.all([
+    getAuthCookie(),
+    getRefreshCookie(),
+  ]);
+
+  const headers = new Headers();
+  if (accessToken) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+  if (refreshToken) {
+    headers.set('Cookie', `${REFRESH_COOKIE_NAME}=${refreshToken}`);
+  }
+
   const res = await fetch(`${API_URL}/api/v1/auth/sign-out`, {
     method: 'POST',
-    credentials: 'include',
+    headers,
     signal: AbortSignal.timeout(8000),
   });
 
@@ -351,59 +470,5 @@ export async function signOut(): Promise<void> {
       .json()
       .catch(() => null)) as ApiResponse | null;
     console.error('[auth/signOut] Unexpected response:', res.status, payload);
-    throw new Error('Unable to sign out right now. Please try again.');
   }
-}
-
-export async function refreshToken(): Promise<RefreshTokenResponse> {
-  const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
-    method: 'POST',
-    credentials: 'include',
-  });
-
-  const payload = (await res
-    .json()
-    .catch(() => null)) as ApiResponse<SessionData> | null;
-
-  if (!res.ok) {
-    if (res.status !== 401) {
-      console.error('[auth/refreshToken] Unexpected response:', res.status, payload);
-    }
-    throw new Error('Your session has expired. Please sign in again.');
-  }
-
-  const accessToken = payload?.data?.accessToken;
-  if (!accessToken) {
-    console.error('[auth/refreshToken] Malformed success payload:', payload);
-    throw new Error('Your session has expired. Please sign in again.');
-  }
-
-  return {
-    accessToken,
-    user: payload.data?.user ? mapUserDtoToUser(payload.data.user) : undefined,
-  };
-}
-
-export async function fetchWithRefresh(
-  input: RequestInfo | URL,
-  init: RequestInit = {},
-): Promise<Response> {
-  const res = await fetch(input, {
-    credentials: 'include',
-    ...init,
-  });
-
-  if (res.status !== 401) {
-    return res;
-  }
-
-  const { accessToken } = await refreshToken();
-  const headers = new Headers(init.headers);
-  headers.set('Authorization', `Bearer ${accessToken}`);
-
-  return fetch(input, {
-    credentials: 'include',
-    ...init,
-    headers,
-  });
 }

@@ -8,15 +8,17 @@ import {
   requestPasswordReset,
   resendVerification,
   signIn,
+  signOut,
   signUp,
   verifyEmail,
   verifyPasswordReset,
 } from './service';
 import {
-  clearAuthCookie,
+  clearAllAuthCookies,
   clearResetTokenCookie,
   getResetTokenCookie,
   setAuthCookie,
+  setRefreshCookie,
   setResetTokenCookie,
 } from './session.server';
 import type {
@@ -36,8 +38,11 @@ export async function signInAction(
   input: SignInRequest,
 ): Promise<AuthActionResult> {
   try {
-    const { accessToken } = await signIn(input);
+    const { accessToken, refreshToken } = await signIn(input);
     await setAuthCookie(accessToken);
+    if (refreshToken) {
+      await setRefreshCookie(refreshToken);
+    }
     return { ok: true };
   } catch (err: unknown) {
     const unverified =
@@ -61,8 +66,11 @@ export async function verifyEmailAction(
   input: VerifyEmailRequest,
 ): Promise<AuthActionResult> {
   try {
-    const { accessToken } = await verifyEmail(input);
+    const { accessToken, refreshToken } = await verifyEmail(input);
     await setAuthCookie(accessToken);
+    if (refreshToken) {
+      await setRefreshCookie(refreshToken);
+    }
     return { ok: true };
   } catch (err: unknown) {
     return { ok: false, error: mapAuthError(err) };
@@ -124,11 +132,13 @@ export async function confirmPasswordResetAction(
   }
 }
 
-export async function clearSessionAction(): Promise<void> {
-  await Promise.all([clearAuthCookie(), clearResetTokenCookie()]);
-}
-
 export async function logoutAction(): Promise<never> {
-  await Promise.all([clearAuthCookie(), clearResetTokenCookie()]);
+  try {
+    await signOut();
+  } catch (err) {
+    console.error('[auth/logoutAction] Sign-out error:', err);
+  } finally {
+    await clearAllAuthCookies();
+  }
   redirect(SIGN_IN_PATH);
 }
