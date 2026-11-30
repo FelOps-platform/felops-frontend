@@ -55,7 +55,6 @@ export const verifyOtpSchema = z.object({
 
 export const resetPasswordSchema = z
   .object({
-    resetToken: z.string().trim().min(1, 'Reset session token is required'),
     password: passwordSchema,
     confirmPassword: z.string().min(1, 'Please confirm your password'),
   })

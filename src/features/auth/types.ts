@@ -38,8 +38,6 @@ export interface SignUpRequest {
 
 export interface SignUpResponse {
   message?: string;
-  expiresAt?: string;
-  resendAvailableAt?: string;
 }
 
 export interface VerifyEmailRequest {

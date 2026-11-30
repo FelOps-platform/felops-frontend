@@ -7,13 +7,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button } from "@/components/ui";
 import {
-  RESET_TOKEN_STORAGE_KEY,
   forgotPasswordSchema,
-  mapAuthError,
-  requestPasswordReset,
-  verifyPasswordReset,
   type ForgotPasswordInput,
 } from "@/features/auth";
+import {
+  requestPasswordResetAction,
+  verifyPasswordResetAction,
+} from "@/features/auth/actions";
 import { AuthField, VerifyOtpModal } from "@/features/auth/components";
 
 export function ForgotPasswordForm() {
@@ -28,12 +28,6 @@ export function ForgotPasswordForm() {
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [otpError, setOtpError] = useState<string | undefined>(undefined);
   const [submittedEmail, setSubmittedEmail] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<string | undefined>(
-    undefined,
-  );
-  const [resendAvailableAt, setResendAvailableAt] = useState<
-    string | undefined
-  >(undefined);
 
   const {
     register,
@@ -51,52 +45,46 @@ export function ForgotPasswordForm() {
   const onSubmit = async (data: ForgotPasswordInput) => {
     setGeneralError(null);
     setConfirmationMessage(null);
-    try {
-      const result = await requestPasswordReset({ email: data.email });
-      setSubmittedEmail(data.email);
-      setConfirmationMessage(
-        "If an account exists for that email, we've sent a verification code.",
-      );
-      setOtpExpiresAt(result.expiresAt);
-      setResendAvailableAt(result.resendAvailableAt);
-      setOtpError(undefined);
-      setIsOtpModalOpen(true);
-    } catch (err: unknown) {
-      setGeneralError(mapAuthError(err));
+    const result = await requestPasswordResetAction({ email: data.email });
+    if (!result.ok) {
+      setGeneralError(result.error);
+      return;
     }
+
+    setSubmittedEmail(data.email);
+    setConfirmationMessage(
+      "If an account exists for that email, we've sent a verification code.",
+    );
+    setOtpError(undefined);
+    setIsOtpModalOpen(true);
   };
 
   const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
     setIsVerifyingOtp(true);
     setOtpError(undefined);
 
-    try {
-      const { resetToken } = await verifyPasswordReset({
-        email: submittedEmail,
-        code: otpCode,
-      });
-      window.sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, resetToken);
+    const result = await verifyPasswordResetAction({
+      email: submittedEmail,
+      code: otpCode,
+    });
+    setIsVerifyingOtp(false);
+
+    if (result.ok) {
       setIsOtpModalOpen(false);
       router.push("/reset-password");
       router.refresh();
       return true;
-    } catch (err: unknown) {
-      setOtpError(mapAuthError(err));
-      return false;
-    } finally {
-      setIsVerifyingOtp(false);
     }
+
+    setOtpError(result.error);
+    return false;
   };
 
   const handleResendOtp = async () => {
     setOtpError(undefined);
-
-    try {
-      const result = await requestPasswordReset({ email: submittedEmail });
-      setOtpExpiresAt(result.expiresAt);
-      setResendAvailableAt(result.resendAvailableAt);
-    } catch (err: unknown) {
-      setOtpError(mapAuthError(err));
+    const result = await requestPasswordResetAction({ email: submittedEmail });
+    if (!result.ok) {
+      setOtpError(result.error);
     }
   };
 
@@ -164,8 +152,6 @@ export function ForgotPasswordForm() {
         description="Enter the 6-digit code sent to"
         isVerifying={isVerifyingOtp}
         error={otpError}
-        expiresAt={otpExpiresAt}
-        resendAvailableAt={resendAvailableAt}
         onClearError={() => setOtpError(undefined)}
         onVerify={handleVerifyOtp}
         onResend={handleResendOtp}

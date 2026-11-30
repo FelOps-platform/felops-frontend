@@ -1,39 +1,23 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2 } from "lucide-react";
 import { Alert, Button } from "@/components/ui";
-import {
-  RESET_TOKEN_STORAGE_KEY,
-  confirmPasswordReset,
-  mapAuthError,
-  resetPasswordSchema,
-  type ResetPasswordInput,
-} from "@/features/auth";
+import { resetPasswordSchema, type ResetPasswordInput } from "@/features/auth";
+import { confirmPasswordResetAction } from "@/features/auth/actions";
 import {
   PasswordField,
   PasswordRequirements,
 } from "@/features/auth/components";
 
-const subscribeToStorage = (onStoreChange: () => void) => {
-  window.addEventListener("storage", onStoreChange);
-  return () => window.removeEventListener("storage", onStoreChange);
-};
-
 export function ResetPasswordForm() {
   const router = useRouter();
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
-
-  const storedResetToken = useSyncExternalStore(
-    subscribeToStorage,
-    () => window.sessionStorage.getItem(RESET_TOKEN_STORAGE_KEY),
-    () => undefined,
-  );
 
   const {
     register,
@@ -43,7 +27,6 @@ export function ResetPasswordForm() {
   } = useForm<ResetPasswordInput>({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: {
-      resetToken: "session-storage",
       password: "",
       confirmPassword: "",
     },
@@ -60,30 +43,17 @@ export function ResetPasswordForm() {
 
   const onSubmit = async (data: ResetPasswordInput) => {
     setGeneralError(null);
-    const resetToken =
-      storedResetToken ??
-      window.sessionStorage.getItem(RESET_TOKEN_STORAGE_KEY);
-    if (!resetToken) {
-      setGeneralError(
-        "Your reset session has expired. Please request a new verification code.",
-      );
+    const result = await confirmPasswordResetAction(data.password);
+    if (!result.ok) {
+      setGeneralError(result.error);
       return;
     }
 
-    try {
-      await confirmPasswordReset({
-        resetToken,
-        newPassword: data.password,
-      });
-      window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY);
-      setIsSuccess(true);
-      window.setTimeout(() => {
-        router.replace("/sign-in?reset=true");
-        router.refresh();
-      }, 1500);
-    } catch (err: unknown) {
-      setGeneralError(mapAuthError(err));
-    }
+    setIsSuccess(true);
+    window.setTimeout(() => {
+      router.replace("/sign-in?reset=true");
+      router.refresh();
+    }, 1500);
   };
 
   if (isSuccess) {
@@ -128,8 +98,6 @@ export function ResetPasswordForm() {
       ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-        <input type="hidden" {...register("resetToken")} />
-
         <div className="space-y-2">
           <PasswordField
             id="password"

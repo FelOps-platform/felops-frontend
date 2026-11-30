@@ -9,19 +9,29 @@ import { Alert, Button } from "@/components/ui";
 import {
   DEFAULT_AUTH_REDIRECT,
   getSafeRedirectPath,
-  mapAuthError,
-  signIn,
   signInSchema,
   type SignInInput,
 } from "@/features/auth";
-import { setSessionAction } from "@/features/auth/actions";
-import { AuthField, PasswordField } from "@/features/auth/components";
+import {
+  resendVerificationAction,
+  signInAction,
+  verifyEmailAction,
+} from "@/features/auth/actions";
+import {
+  AuthField,
+  PasswordField,
+  VerifyOtpModal,
+} from "@/features/auth/components";
 
 export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [hideResetNotice, setHideResetNotice] = useState(false);
+  const [isOtpModalOpen, setIsOtpModalOpen] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [otpError, setOtpError] = useState<string | undefined>(undefined);
+  const [pendingEmail, setPendingEmail] = useState("");
 
   const isPasswordReset = searchParams.get("reset") === "true" && !hideResetNotice;
   const rawNext = searchParams.get("next");
@@ -29,6 +39,8 @@ export function SignInForm() {
 
   const {
     register,
+    getValues,
+    resetField,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<SignInInput>({
@@ -44,13 +56,50 @@ export function SignInForm() {
   const onSubmit = async (data: SignInInput) => {
     setGeneralError(null);
     setHideResetNotice(true);
-    try {
-      const { accessToken } = await signIn(data);
-      await setSessionAction(accessToken);
+    const result = await signInAction(data);
+    if (result.ok) {
       router.replace(safeRedirectPath);
       router.refresh();
-    } catch (err: unknown) {
-      setGeneralError(mapAuthError(err));
+      return;
+    }
+
+    if (result.unverified) {
+      setPendingEmail(data.email);
+      setOtpError(undefined);
+      setIsOtpModalOpen(true);
+      return;
+    }
+
+    setGeneralError(result.error);
+  };
+
+  const handleVerifyOtp = async (otpCode: string): Promise<boolean> => {
+    setIsVerifyingOtp(true);
+    setOtpError(undefined);
+    const result = await verifyEmailAction({
+      email: pendingEmail,
+      code: otpCode,
+      password: getValues("password"),
+    });
+    setIsVerifyingOtp(false);
+
+    if (result.ok) {
+      resetField("password");
+      setIsOtpModalOpen(false);
+      router.replace(safeRedirectPath);
+      router.refresh();
+      return true;
+    }
+
+    setOtpError(result.error);
+    return false;
+  };
+
+  const handleResendOtp = async () => {
+    setOtpError(undefined);
+    const result = await resendVerificationAction({ email: pendingEmail });
+    if (!result.ok) {
+      setOtpError(result.error);
     }
   };
 
@@ -65,7 +114,8 @@ export function SignInForm() {
           Sign In
         </h2>
         <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-          Access your Workspace and continue your work.
+          Log in to access your FelOps account.
+
         </p>
       </div>
 
@@ -129,6 +179,20 @@ export function SignInForm() {
           </Link>
         </div>
       </form>
+
+      <VerifyOtpModal
+        isOpen={isOtpModalOpen}
+        onClose={() => {
+          setIsOtpModalOpen(false);
+          resetField("password");
+        }}
+        email={pendingEmail}
+        isVerifying={isVerifyingOtp}
+        error={otpError}
+        onClearError={() => setOtpError(undefined)}
+        onVerify={handleVerifyOtp}
+        onResend={handleResendOtp}
+      />
     </div>
   );
 }
