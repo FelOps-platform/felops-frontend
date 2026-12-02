@@ -7,25 +7,18 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Alert, Button, Input, Label } from "@/components/ui";
 import {
-  createWorkspace,
   createWorkspaceSchema,
-  mapWorkspaceError,
-  WorkspaceApiError,
   type CreateWorkspaceInput,
 } from "@/features/workspaces";
+import { createWorkspaceAction } from "@/features/workspaces/actions";
 
-export interface CreateWorkspaceFormProps {
-  userId: string;
-}
-
-export function CreateWorkspaceForm({ userId }: CreateWorkspaceFormProps) {
+export function CreateWorkspaceForm() {
   const router = useRouter();
   const [generalError, setGeneralError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
-    setError,
     formState: { errors, isSubmitting },
   } = useForm<CreateWorkspaceInput>({
     resolver: zodResolver(createWorkspaceSchema),
@@ -38,17 +31,19 @@ export function CreateWorkspaceForm({ userId }: CreateWorkspaceFormProps) {
 
   const onSubmit = async (data: CreateWorkspaceInput) => {
     setGeneralError(null);
+
     try {
-      const workspace = await createWorkspace(userId, data);
-      router.push(`/w/${workspace.id}`);
-      router.refresh();
-    } catch (err: unknown) {
-      const message = mapWorkspaceError(err);
-      if (err instanceof WorkspaceApiError && err.code === "DUPLICATE_NAME") {
-        setError("name", { type: "server", message }, { shouldFocus: true });
+      const result = await createWorkspaceAction(data.name);
+
+      if (!result.ok) {
+        setGeneralError(result.error);
         return;
       }
-      setGeneralError(message);
+
+      router.push(`/w/${result.data.id}`);
+      router.refresh();
+    } catch {
+      setGeneralError("Something went wrong. Please try again.");
     }
   };
 

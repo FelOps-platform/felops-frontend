@@ -12,18 +12,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { SignOutButton } from "@/features/auth/components";
-import {
-  getUserWorkspaces,
-  getWorkspaceInitials,
-  mapWorkspaceError,
-  type Workspace,
-} from "@/features/workspaces";
+import { getWorkspaceInitials, type Workspace } from "@/features/workspaces";
+import { getWorkspacesAction } from "@/features/workspaces/actions";
 
-export interface WorkspacesViewProps {
-  userId: string;
-}
-
-export function WorkspacesView({ userId }: WorkspacesViewProps) {
+export function WorkspacesView() {
   const router = useRouter();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -35,39 +27,51 @@ export function WorkspacesView({ userId }: WorkspacesViewProps) {
     setIsError(false);
 
     try {
-      const data = await getUserWorkspaces(userId);
-      setWorkspaces(data);
-    } catch (err: unknown) {
+      const result = await getWorkspacesAction();
+
+      if (result.ok) {
+        setWorkspaces(result.data);
+      } else {
+        setIsError(true);
+        setErrorMessage(result.error);
+      }
+    } catch {
       setIsError(true);
-      setErrorMessage(mapWorkspaceError(err));
+      setErrorMessage("Something went wrong while loading workspaces.");
     } finally {
       setIsLoading(false);
     }
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     let ignore = false;
 
-    getUserWorkspaces(userId)
-      .then((data) => {
-        if (!ignore) {
-          setWorkspaces(data);
+    getWorkspacesAction()
+      .then((result) => {
+        if (ignore) return;
+
+        if (result.ok) {
+          setWorkspaces(result.data);
           setIsError(false);
-          setIsLoading(false);
-        }
-      })
-      .catch((err: unknown) => {
-        if (!ignore) {
+        } else {
           setIsError(true);
-          setErrorMessage(mapWorkspaceError(err));
-          setIsLoading(false);
+          setErrorMessage(result.error);
         }
+
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (ignore) return;
+
+        setIsError(true);
+        setErrorMessage("Something went wrong while loading workspaces.");
+        setIsLoading(false);
       });
 
     return () => {
       ignore = true;
     };
-  }, [userId]);
+  }, []);
 
   return (
     <div className="w-full">
@@ -162,7 +166,7 @@ export function WorkspacesView({ userId }: WorkspacesViewProps) {
               <Link
                 key={ws.id}
                 href={`/w/${ws.id}`}
-                className="group flex items-center justify-between p-3.5 rounded-xl bg-secondary-50 border border-secondary-50/20 hover:border-secondary-500/60 hover:bg-secondary-900/40 transition-colors"
+                className="group flex items-center justify-between p-3.5 rounded-xl bg-secondary-50 border border-secondary-50/20 hover:border-secondary-50 hover:bg-secondary-950 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-secondary-950 border border-secondary-950 flex items-center justify-center text-secondary-50 font-bold text-xs tracking-tight shrink-0 select-none">
@@ -184,7 +188,7 @@ export function WorkspacesView({ userId }: WorkspacesViewProps) {
                 </div>
 
                 <ChevronRight
-                  className="w-5 h-5 text-secondary-950 group-hover:text-secondary-50 group-hover:translate-x-0.5 transition-all shrink-0"
+                  className="w-7 h-7 text-secondary-950 group-hover:text-secondary-50 group-hover:translate-x-0.5 transition-all shrink-0"
                   aria-hidden="true"
                 />
               </Link>

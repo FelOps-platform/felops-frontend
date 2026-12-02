@@ -1,70 +1,33 @@
 'use server';
 
-import { mapWorkspaceError } from './mappers';
 import {
   createWorkspace as createWorkspaceRequest,
-  getWorkspaceById as getWorkspaceByIdRequest,
-  getUserWorkspaces as getUserWorkspacesRequest,
+  getWorkspaces as getWorkspacesRequest,
 } from './service';
-import {
-  WorkspaceApiError,
-  type CreateWorkspaceRequest,
-  type Workspace,
-  type WorkspaceActionError,
-  type WorkspaceActionResult,
-} from './types';
+import type { Workspace, WorkspaceActionResult } from './types';
 
-function toErrorResult(error: unknown): {
-  ok: false;
-  error: WorkspaceActionError;
-} {
-  if (error instanceof WorkspaceApiError) {
-    return {
-      ok: false,
-      error: {
-        code: error.code,
-        message: mapWorkspaceError(error),
-        status: error.status,
-      },
-    };
-  }
-
-  return {
-    ok: false,
-    error: {
-      code: 'UNKNOWN',
-      message: mapWorkspaceError(error),
-      status: 0,
-    },
-  };
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : 'Something went wrong. Please try again.';
 }
 
-export async function getUserWorkspacesAction(): Promise<
+export async function getWorkspacesAction(): Promise<
   WorkspaceActionResult<Workspace[]>
 > {
   try {
-    return { ok: true, data: await getUserWorkspacesRequest() };
+    return { ok: true, data: await getWorkspacesRequest() };
   } catch (error: unknown) {
-    return toErrorResult(error);
-  }
-}
-
-export async function getWorkspaceByIdAction(
-  workspaceId: string
-): Promise<WorkspaceActionResult<Workspace>> {
-  try {
-    return { ok: true, data: await getWorkspaceByIdRequest(workspaceId) };
-  } catch (error: unknown) {
-    return toErrorResult(error);
+    return { ok: false, error: getErrorMessage(error) };
   }
 }
 
 export async function createWorkspaceAction(
-  payload: CreateWorkspaceRequest
+  name: string
 ): Promise<WorkspaceActionResult<Workspace>> {
   try {
-    return { ok: true, data: await createWorkspaceRequest(payload) };
+    return { ok: true, data: await createWorkspaceRequest(name) };
   } catch (error: unknown) {
-    return toErrorResult(error);
+    return { ok: false, error: getErrorMessage(error) };
   }
 }

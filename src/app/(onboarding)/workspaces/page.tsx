@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function WorkspacesPage() {
-  return <WorkspacesView userId="current" />;
+  return <WorkspacesView />;
 }
