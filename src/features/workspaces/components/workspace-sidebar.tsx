@@ -29,7 +29,7 @@ interface WorkspaceSidebarProps {
 
 export function WorkspaceSidebarFallback() {
   return (
-    <aside className="w-80 h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col justify-between shrink-0 select-none z-30">
+    <aside className="w-full h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col justify-between shrink-0 select-none z-30">
       <div className="flex flex-col">
         {/* Brand Logo Header */}
         <div className="px-5 py-5 flex items-center justify-between">
@@ -90,7 +90,7 @@ function WorkspaceSidebarContent({
   const workspaceInitials = getWorkspaceInitials(activeWorkspaceName);
 
   return (
-    <aside className="w-70 h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col justify-between shrink-0 select-none z-30">
+    <aside className="w-full h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col justify-between shrink-0 select-none z-30">
       <div className="flex flex-col">
         {/* Brand Logo Header */}
         <div className="px-5 py-5 flex items-center justify-between">
