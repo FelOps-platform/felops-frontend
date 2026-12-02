@@ -8,6 +8,7 @@ import {
   requestPasswordReset,
   resendVerification,
   signIn,
+  signOut,
   signUp,
   verifyEmail,
   verifyPasswordReset,
@@ -20,6 +21,7 @@ import {
   setResetTokenCookie,
 } from './session.server';
 import type {
+  AuthActionResult,
   RequestPasswordResetRequest,
   ResendVerificationRequest,
   SignInRequest,
@@ -27,10 +29,6 @@ import type {
   VerifyEmailRequest,
   VerifyPasswordResetRequest,
 } from './types';
-
-export type AuthActionResult =
-  | { ok: true }
-  | { ok: false; error: string; unverified?: boolean };
 
 export async function signInAction(
   input: SignInRequest,
@@ -126,6 +124,14 @@ export async function confirmPasswordResetAction(
 
 export async function clearSessionAction(): Promise<void> {
   await Promise.all([clearAuthCookie(), clearResetTokenCookie()]);
+}
+
+export async function signOutAction(): Promise<void> {
+  await Promise.allSettled([
+    signOut(),
+    clearAuthCookie(),
+    clearResetTokenCookie(),
+  ]);
 }
 
 export async function logoutAction(): Promise<never> {

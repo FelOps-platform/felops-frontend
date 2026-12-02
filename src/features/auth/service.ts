@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { mapUserDtoToUser } from './mappers';
 import type {
   ConfirmPasswordResetRequest,
