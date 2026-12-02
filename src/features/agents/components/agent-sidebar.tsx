@@ -12,7 +12,7 @@ export function AgentSidebar({
   const workspacePath = getWorkspacePath(workspaceId);
 
   return (
-    <aside className="w-80 h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col p-5 shrink-0 select-none z-30">
+    <aside className="w-full h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col p-5 shrink-0 select-none z-30">
       <div className="mb-6">
         <Link
           href={`${workspacePath}/agents`}
