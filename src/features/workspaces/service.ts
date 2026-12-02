@@ -42,6 +42,46 @@ export async function getWorkspaces(): Promise<Workspace[]> {
   return parsed.data.data.map(mapWorkspaceDtoToWorkspace);
 }
 
+export async function getWorkspaceById(
+  workspaceId: string
+): Promise<Workspace | null> {
+  if (!API_URL) {
+    throw new Error("Workspaces service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const res = await fetch(
+    `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }
+  );
+
+  if (res.status === 403 || res.status === 404) {
+    return null;
+  }
+
+  if (!res.ok) {
+    throw new Error("Unable to load workspace. Please try again.");
+  }
+
+  const parsed = workspaceResponseSchema.safeParse(
+    await res.json().catch(() => null)
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected workspace response.");
+  }
+
+  return mapWorkspaceDtoToWorkspace(parsed.data.data);
+}
+
 export async function createWorkspace(name: string): Promise<Workspace> {
   if (!API_URL) {
     throw new Error("Workspaces service is not configured.");

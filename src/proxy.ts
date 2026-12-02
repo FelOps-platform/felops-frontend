@@ -6,6 +6,7 @@ import {
   SIGN_IN_PATH,
 } from '@/features/auth/constants';
 import { getSafeRedirectPath } from '@/features/auth/mappers';
+import { isSessionTokenValid } from '@/features/auth/token';
 
 const PROTECTED_PREFIXES = ['/w', '/workspaces', '/account'] as const;
 const AUTH_ENTRY_ROUTES = [
@@ -18,25 +19,6 @@ function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
-}
-
-function isSessionTokenValid(token: string | undefined): boolean {
-  if (!token) return false;
-  const parts = token.split('.');
-  if (parts.length !== 3 || !parts[1]) return false;
-
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(
-      base64.length + ((4 - (base64.length % 4)) % 4),
-      '=',
-    );
-    const payload = JSON.parse(atob(padded)) as { exp?: unknown };
-    if (typeof payload.exp !== 'number') return false;
-    return payload.exp * 1000 > Date.now();
-  } catch {
-    return false;
-  }
 }
 
 export function proxy(request: NextRequest) {
