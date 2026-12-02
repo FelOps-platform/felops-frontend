@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(false);
@@ -73,9 +75,7 @@ export function AppFrame({
         tabIndex={isMobileSidebarOpen ? 0 : -1}
         onClick={closeMobileSidebar}
         className={`fixed inset-0 z-40 bg-secondary-950/70 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
-          isMobileSidebarOpen
-            ? "opacity-100"
-            : "pointer-events-none opacity-0"
+          isMobileSidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
 
@@ -111,13 +111,12 @@ export function AppFrame({
             ref={mobileMenuButtonRef}
             type="button"
             onClick={() => setIsMobileSidebarOpen(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-secondary-50/15 bg-secondary-900 px-3 text-sm font-semibold text-secondary-50 shadow-sm transition-colors hover:bg-secondary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+            className="inline-flex h-10 items-center gap-2 rounded-xl  px-3 text-sm font-semibold text-secondary-50 "
             aria-label="Open sidebar"
             aria-expanded={isMobileSidebarOpen}
             aria-controls="workspace-sidebar"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
-            <span>Menu</span>
           </button>
         </div>
 
