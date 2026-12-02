@@ -2,12 +2,12 @@
 
 import { redirect } from 'next/navigation';
 import { SIGN_IN_PATH } from './constants';
-import { mapAuthError } from './mappers';
 import {
   confirmPasswordReset,
   requestPasswordReset,
   resendVerification,
   signIn,
+  signOut,
   signUp,
   verifyEmail,
   verifyPasswordReset,
@@ -20,6 +20,7 @@ import {
   setResetTokenCookie,
 } from './session.server';
 import type {
+  AuthActionResult,
   RequestPasswordResetRequest,
   ResendVerificationRequest,
   SignInRequest,
@@ -28,9 +29,11 @@ import type {
   VerifyPasswordResetRequest,
 } from './types';
 
-export type AuthActionResult =
-  | { ok: true }
-  | { ok: false; error: string; unverified?: boolean };
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error && error.message
+    ? error.message
+    : 'Something went wrong. Please try again.';
+}
 
 export async function signInAction(
   input: SignInRequest,
@@ -42,7 +45,7 @@ export async function signInAction(
   } catch (err: unknown) {
     const unverified =
       err instanceof Error && err.message === 'EMAIL_NOT_VERIFIED';
-    return { ok: false, error: mapAuthError(err), unverified };
+    return { ok: false, error: getErrorMessage(err), unverified };
   }
 }
 
@@ -53,7 +56,7 @@ export async function signUpAction(
     await signUp(input);
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: mapAuthError(err) };
+    return { ok: false, error: getErrorMessage(err) };
   }
 }
 
@@ -65,7 +68,7 @@ export async function verifyEmailAction(
     await setAuthCookie(accessToken);
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: mapAuthError(err) };
+    return { ok: false, error: getErrorMessage(err) };
   }
 }
 
@@ -76,7 +79,7 @@ export async function resendVerificationAction(
     await resendVerification(input);
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: mapAuthError(err) };
+    return { ok: false, error: getErrorMessage(err) };
   }
 }
 
@@ -87,7 +90,7 @@ export async function requestPasswordResetAction(
     await requestPasswordReset(input);
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: mapAuthError(err) };
+    return { ok: false, error: getErrorMessage(err) };
   }
 }
 
@@ -99,7 +102,7 @@ export async function verifyPasswordResetAction(
     await setResetTokenCookie(resetToken);
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: mapAuthError(err) };
+    return { ok: false, error: getErrorMessage(err) };
   }
 }
 
@@ -120,12 +123,20 @@ export async function confirmPasswordResetAction(
     await clearResetTokenCookie();
     return { ok: true };
   } catch (err: unknown) {
-    return { ok: false, error: mapAuthError(err) };
+    return { ok: false, error: getErrorMessage(err) };
   }
 }
 
 export async function clearSessionAction(): Promise<void> {
   await Promise.all([clearAuthCookie(), clearResetTokenCookie()]);
+}
+
+export async function signOutAction(): Promise<void> {
+  await Promise.allSettled([
+    signOut(),
+    clearAuthCookie(),
+    clearResetTokenCookie(),
+  ]);
 }
 
 export async function logoutAction(): Promise<never> {

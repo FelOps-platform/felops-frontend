@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
+import { WORKSPACES_API_PATH } from "./constants";
 import { mapWorkspaceDtoToWorkspace } from "./mappers";
 import { workspaceListResponseSchema, workspaceResponseSchema } from "./schema";
 import type { Workspace } from "./types";
@@ -22,7 +23,7 @@ export async function getWorkspaces(): Promise<Workspace[]> {
     throw new Error("Your session has expired. Please sign in again.");
   }
 
-  const res = await fetch(`${API_URL}/api/v1/workspaces`, {
+  const res = await fetch(`${API_URL}${WORKSPACES_API_PATH}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -42,6 +43,46 @@ export async function getWorkspaces(): Promise<Workspace[]> {
   return parsed.data.data.map(mapWorkspaceDtoToWorkspace);
 }
 
+export async function getWorkspaceById(
+  workspaceId: string
+): Promise<Workspace | null> {
+  if (!API_URL) {
+    throw new Error("Workspaces service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const res = await fetch(
+    `${API_URL}${WORKSPACES_API_PATH}/${encodeURIComponent(workspaceId)}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }
+  );
+
+  if (res.status === 403 || res.status === 404) {
+    return null;
+  }
+
+  if (!res.ok) {
+    throw new Error("Unable to load workspace. Please try again.");
+  }
+
+  const parsed = workspaceResponseSchema.safeParse(
+    await res.json().catch(() => null)
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected workspace response.");
+  }
+
+  return mapWorkspaceDtoToWorkspace(parsed.data.data);
+}
+
 export async function createWorkspace(name: string): Promise<Workspace> {
   if (!API_URL) {
     throw new Error("Workspaces service is not configured.");
@@ -53,7 +94,7 @@ export async function createWorkspace(name: string): Promise<Workspace> {
     throw new Error("Your session has expired. Please sign in again.");
   }
 
-  const res = await fetch(`${API_URL}/api/v1/workspaces`, {
+  const res = await fetch(`${API_URL}${WORKSPACES_API_PATH}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

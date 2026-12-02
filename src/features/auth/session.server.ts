@@ -1,6 +1,12 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { RESET_TOKEN_COOKIE_NAME, SESSION_COOKIE_NAME } from './constants';
+import { redirect } from 'next/navigation';
+import {
+  RESET_TOKEN_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  SIGN_IN_PATH,
+} from './constants';
+import { isSessionTokenValid } from './token';
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24;
 const RESET_TOKEN_MAX_AGE_SECONDS = 60 * 10;
@@ -8,6 +14,16 @@ const RESET_TOKEN_MAX_AGE_SECONDS = 60 * 10;
 export async function getAuthCookie(): Promise<string | undefined> {
   const cookieStore = await cookies();
   return cookieStore.get(SESSION_COOKIE_NAME)?.value;
+}
+
+export async function requireSession(): Promise<string> {
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token || !isSessionTokenValid(token)) {
+    redirect(SIGN_IN_PATH);
+  }
+
+  return token;
 }
 
 export async function setAuthCookie(accessToken: string): Promise<void> {

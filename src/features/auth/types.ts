@@ -82,3 +82,7 @@ export interface RefreshTokenResponse {
   accessToken: string;
   user?: User;
 }
+
+export type AuthActionResult =
+  | { ok: true }
+  | { ok: false; error: string; unverified?: boolean };

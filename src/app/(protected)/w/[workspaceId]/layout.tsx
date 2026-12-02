@@ -1,30 +1,29 @@
-import { Suspense } from "react";
-import { AppFrame } from "./_components/app-frame";
-import { WorkspaceDynamicSidebar } from "./_components/workspace-dynamic-sidebar";
-import { WorkspaceSidebarFallback } from "./_components/workspace-sidebar";
+import { notFound } from 'next/navigation';
+import { AppFrame } from '@/components/layout';
+import { WorkspaceDynamicSidebar } from '@/features/workspaces/components';
+import { getWorkspaceById } from '@/features/workspaces/service';
 
-async function DynamicSidebarWrapper({
-  params,
-}: {
-  params: Promise<{ workspaceId: string }>;
-}) {
-  const { workspaceId } = await params;
-  return <WorkspaceDynamicSidebar workspaceId={workspaceId} />;
-}
-
-export default function WorkspaceUnifiedLayout({
+export default async function WorkspaceUnifiedLayout({
   children,
   params,
 }: {
   children: React.ReactNode;
   params: Promise<{ workspaceId: string }>;
 }) {
+  const { workspaceId } = await params;
+  const workspace = await getWorkspaceById(workspaceId);
+
+  if (!workspace) {
+    notFound();
+  }
+
   return (
     <AppFrame
       sidebar={
-        <Suspense fallback={<WorkspaceSidebarFallback />}>
-          <DynamicSidebarWrapper params={params} />
-        </Suspense>
+        <WorkspaceDynamicSidebar
+          workspaceId={workspaceId}
+          workspaceName={workspace.name}
+        />
       }
     >
       {children}

@@ -3,12 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import {
-  AUTH_BROADCAST_CHANNEL,
-  SIGN_IN_PATH,
-  signOut,
-} from "@/features/auth";
-import { clearSessionAction } from "@/features/auth/actions";
+import { AUTH_BROADCAST_CHANNEL, SIGN_IN_PATH } from "@/features/auth";
+import { signOutAction } from "@/features/auth/actions";
 
 export interface SignOutButtonProps {
   className?: string;
@@ -34,7 +30,7 @@ export function SignOutButton({ className }: SignOutButtonProps) {
     setIsSigningOut(true);
 
     try {
-      await Promise.allSettled([signOut(), clearSessionAction()]);
+      await signOutAction();
       try {
         window.sessionStorage.clear();
       } catch {
