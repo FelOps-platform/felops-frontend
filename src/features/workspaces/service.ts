@@ -1,186 +1,81 @@
-import 'server-only';
+import "server-only";
 
-import { getAuthCookie } from '@/features/auth/session.server';
-import { mapWorkspaceDtoToWorkspace } from './mappers';
-import {
-  workspaceListResponseSchema,
-  workspaceResponseSchema,
-} from './schema';
-import {
-  WorkspaceApiError,
-  type CreateWorkspaceRequest,
-  type Workspace,
-  type WorkspaceErrorCode,
-  type WorkspaceErrorPayload,
-} from './types';
+import { getAuthCookie } from "@/features/auth/session.server";
+import { mapWorkspaceDtoToWorkspace } from "./mappers";
+import { workspaceListResponseSchema, workspaceResponseSchema } from "./schema";
+import type { Workspace } from "./types";
 
-const WORKSPACES_API_PATH = '/api/v1/workspaces';
-const REQUEST_TIMEOUT_MS = 10_000;
+const API_URL = (
+  process.env.WORKSPACES_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  ""
+).replace(/\/+$/, "");
 
-function getWorkspacesApiBaseUrl(): string {
-  const url =
-    process.env.WORKSPACES_API_URL || process.env.NEXT_PUBLIC_API_URL || '';
-
-  return url.replace(/\/+$/, '');
-}
-
-function mapWorkspaceErrorCode(
-  code: string | undefined,
-  status: number
-): WorkspaceErrorCode {
-  switch (code) {
-    case 'DUPLICATE_NAME':
-      return 'DUPLICATE_NAME';
-    case 'NOT_FOUND':
-      return 'NOT_FOUND';
-    case 'FORBIDDEN':
-      return 'FORBIDDEN';
-    case 'UNAUTHENTICATED':
-    case 'SESSION_EXPIRED':
-      return 'UNAUTHENTICATED';
-    case 'WORKSPACE_LIMIT_REACHED':
-      return 'WORKSPACE_LIMIT_REACHED';
-    case 'VALIDATION_ERROR':
-      return 'VALIDATION_ERROR';
-    default:
-      if (status === 401) return 'UNAUTHENTICATED';
-      if (status === 403) return 'FORBIDDEN';
-      if (status === 404) return 'NOT_FOUND';
-      if (status === 422) return 'VALIDATION_ERROR';
-      return 'UNKNOWN';
+export async function getWorkspaces(): Promise<Workspace[]> {
+  if (!API_URL) {
+    throw new Error("Workspaces service is not configured.");
   }
-}
 
-async function getAccessToken(): Promise<string> {
   const token = (await getAuthCookie())?.trim();
 
   if (!token) {
-    throw new WorkspaceApiError(
-      'Your session has expired. Please sign in again.',
-      'UNAUTHENTICATED',
-      401
-    );
+    throw new Error("Your session has expired. Please sign in again.");
   }
 
-  return token;
-}
+  const res = await fetch(`${API_URL}/api/v1/workspaces`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
 
-async function requestWorkspaces<TResponse>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<TResponse> {
-  const baseUrl = getWorkspacesApiBaseUrl();
-  if (!baseUrl) {
-    throw new WorkspaceApiError(
-      'Workspaces backend URL is not configured.',
-      'NETWORK',
-      503
-    );
+  if (!res.ok) {
+    throw new Error("Unable to load workspaces. Please try again.");
   }
 
-  const token = await getAccessToken();
-  const headers = new Headers(options.headers);
-  headers.set('Accept', 'application/json');
-  headers.set('Authorization', `Bearer ${token}`);
-  if (options.body !== undefined) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}${endpoint}`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      ...options,
-      headers,
-    });
-  } catch (err: unknown) {
-    throw new WorkspaceApiError(
-      'Unable to reach workspace service.',
-      'NETWORK',
-      0,
-      err
-    );
-  }
-
-  const payload = (await response.json().catch(() => null)) as
-    | (TResponse & WorkspaceErrorPayload)
-    | null;
-
-  if (!response.ok) {
-    throw new WorkspaceApiError(
-      'Workspace request failed.',
-      mapWorkspaceErrorCode(payload?.error?.code, response.status),
-      response.status
-    );
-  }
-
-  return payload as TResponse;
-}
-
-/**
- * Retrieve all workspaces owned by the authenticated user.
- * The user identity is derived from the httpOnly session cookie, never from
- * a caller-supplied identifier.
- */
-export async function getUserWorkspaces(): Promise<Workspace[]> {
-  const payload = await requestWorkspaces<unknown>(WORKSPACES_API_PATH);
-  const parsed = workspaceListResponseSchema.safeParse(payload);
+  const parsed = workspaceListResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
 
   if (!parsed.success) {
-    throw new WorkspaceApiError(
-      'Unexpected workspace response.',
-      'UNKNOWN',
-      502,
-      parsed.error
-    );
+    throw new Error("Unexpected workspace response.");
   }
 
   return parsed.data.data.map(mapWorkspaceDtoToWorkspace);
 }
 
-/**
- * Retrieve a single owned workspace by ID.
- */
-export async function getWorkspaceById(
-  workspaceId: string
-): Promise<Workspace> {
-  const payload = await requestWorkspaces<unknown>(
-    `${WORKSPACES_API_PATH}/${encodeURIComponent(workspaceId)}`
-  );
-  const parsed = workspaceResponseSchema.safeParse(payload);
+export async function createWorkspace(name: string): Promise<Workspace> {
+  if (!API_URL) {
+    throw new Error("Workspaces service is not configured.");
+  }
 
-  if (!parsed.success) {
-    throw new WorkspaceApiError(
-      'Unexpected workspace response.',
-      'UNKNOWN',
-      502,
-      parsed.error
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const res = await fetch(`${API_URL}/api/v1/workspaces`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ name }),
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      res.status === 409
+        ? "You have reached the maximum limit of 10 workspaces."
+        : "Unable to create workspace. Please try again.",
     );
   }
 
-  return mapWorkspaceDtoToWorkspace(parsed.data.data);
-}
-
-/**
- * Create a workspace owned by the authenticated user.
- */
-export async function createWorkspace(
-  payload: CreateWorkspaceRequest
-): Promise<Workspace> {
-  const response = await requestWorkspaces<unknown>(WORKSPACES_API_PATH, {
-    method: 'POST',
-    body: JSON.stringify({ name: payload.name }),
-  });
-  const parsed = workspaceResponseSchema.safeParse(response);
+  const parsed = workspaceResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
 
   if (!parsed.success) {
-    throw new WorkspaceApiError(
-      'Unexpected workspace response.',
-      'UNKNOWN',
-      502,
-      parsed.error
-    );
+    throw new Error("Unexpected workspace response.");
   }
 
   return mapWorkspaceDtoToWorkspace(parsed.data.data);

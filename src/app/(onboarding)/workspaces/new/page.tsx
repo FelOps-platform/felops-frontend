@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function NewWorkspacePage() {
-  return <CreateWorkspaceForm userId="current" />;
+  return <CreateWorkspaceForm />;
 }
