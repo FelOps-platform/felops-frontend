@@ -2,7 +2,7 @@
 
 import { useFormContext } from "react-hook-form";
 import { Bot, Zap, Database } from "lucide-react";
-import type { AgentFormData } from "../agent-form.schema";
+import type { AgentFormData } from "../../schema";
 
 export function ReviewStep() {
   const { watch } = useFormContext<AgentFormData>();

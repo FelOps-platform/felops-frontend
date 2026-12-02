@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback } from "react";
-import type { KnowledgeItem, KnowledgeStatus } from "@/features/knowledge";
+import type { KnowledgeItem, KnowledgeStatus } from "../types";
 
 export interface UseKnowledgeFiltersOptions {
   items: KnowledgeItem[];

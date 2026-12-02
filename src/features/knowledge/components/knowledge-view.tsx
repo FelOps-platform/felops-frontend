@@ -11,14 +11,15 @@ import {
   CheckCircle2,
   X,
 } from "lucide-react";
+import { getWorkspacePath } from "@/features/workspaces/constants";
+import { Button } from "@/components/ui/button";
 import {
   getWorkspaceKnowledge,
   deleteWorkspaceKnowledge,
   retryKnowledgeProcessing,
-  formatKnowledgeErrorMessage,
-  type KnowledgeItem,
-} from "@/features/knowledge";
-import { Button } from "@/components/ui/button";
+} from "../service";
+import { formatKnowledgeErrorMessage } from "../mappers";
+import type { KnowledgeItem } from "../types";
 import { KnowledgeTable } from "./knowledge-table";
 import { KnowledgeActionModal } from "./KnowledgeActionModal";
 import { useKnowledgeModal } from "../hooks/use-knowledge-modal";
@@ -36,6 +37,7 @@ interface ToastNotification {
 
 export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
   const router = useRouter();
+  const workspacePath = getWorkspacePath(workspaceId);
 
   // Data & View States (All 4 States: Loading, Empty, Error, Success)
   const [items, setItems] = useState<KnowledgeItem[]>([]);
@@ -223,7 +225,7 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
 
         {/* Add Knowledge Source Button */}
         <Link
-          href={`/w/${workspaceId}/knowledge/new`}
+          href={`${workspacePath}/knowledge/new`}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-500 hover:bg-secondary-600 text-secondary-50 font-semibold text-xs sm:text-sm transition-all shadow-md active:scale-[0.99] cursor-pointer self-start sm:self-auto shrink-0"
         >
           <Plus className="w-4 h-4" />
@@ -299,7 +301,7 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
           <Button
             variant="primary"
             surface="light"
-            onClick={() => router.push(`/w/${workspaceId}/knowledge/new`)}
+            onClick={() => router.push(`${workspacePath}/knowledge/new`)}
             className="mt-6"
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -312,7 +314,7 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
       {!isLoading && !isError && items.length > 0 && (
         <KnowledgeTable
           items={items}
-          onAddKnowledge={() => router.push(`/w/${workspaceId}/knowledge/new`)}
+          onAddKnowledge={() => router.push(`${workspacePath}/knowledge/new`)}
           onOpenAvailability={(item) => openAvailabilityModal(item.id)}
           onOpenRemove={(item) => openRemoveModal(item.id)}
         />

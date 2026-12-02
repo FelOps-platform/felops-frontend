@@ -7,8 +7,8 @@ import {
   Clock,
   AlertCircle,
 } from "lucide-react";
-import type { KnowledgeStatus, KnowledgeType } from "@/features/knowledge";
-import { formatKnowledgeDate } from "@/features/knowledge";
+import type { KnowledgeStatus, KnowledgeType } from "../types";
+import { formatKnowledgeDate } from "../mappers";
 
 export function getTypeIcon(type: KnowledgeType | string) {
   const normalized = (type || "").toUpperCase().trim();

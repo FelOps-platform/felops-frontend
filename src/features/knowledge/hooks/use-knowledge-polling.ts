@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { KnowledgeItem } from "@/features/knowledge";
+import type { KnowledgeItem } from "../types";
 
 export interface UseKnowledgePollingOptions {
   items: KnowledgeItem[];

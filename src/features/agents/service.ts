@@ -2,11 +2,7 @@
 // Actions Service: Workspace Actions API Integration Layer
 // ---------------------------------------------------------------------------
 
-export interface WorkspaceAction {
-  id: string;
-  name: string;
-  description: string;
-}
+import type { WorkspaceAction } from "./types";
 
 // ---------------------------------------------------------------------------
 // Mock Data (Simulating Backend Workspace Actions)
@@ -48,6 +44,7 @@ export const MOCK_WORKSPACE_ACTIONS: WorkspaceAction[] = [
 export async function getWorkspaceActions(
   workspaceId: string,
 ): Promise<WorkspaceAction[]> {
+  void workspaceId;
   // TODO: Fetch workspace actions from API
   return MOCK_WORKSPACE_ACTIONS;
 }

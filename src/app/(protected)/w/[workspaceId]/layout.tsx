@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
+import { AppFrame } from '@/components/layout';
+import { WorkspaceDynamicSidebar } from '@/features/workspaces/components';
 import { getWorkspaceById } from '@/features/workspaces/service';
-import { AppFrame } from './_components/app-frame';
-import { WorkspaceDynamicSidebar } from './_components/workspace-dynamic-sidebar';
 
 export default async function WorkspaceUnifiedLayout({
   children,

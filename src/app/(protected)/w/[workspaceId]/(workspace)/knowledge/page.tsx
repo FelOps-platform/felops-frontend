@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { KnowledgeView } from "./_components/knowledge-view";
+import { KnowledgeView } from "@/features/knowledge/components";
 
 interface KnowledgePageProps {
   params: Promise<{ workspaceId: string }>;

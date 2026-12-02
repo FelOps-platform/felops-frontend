@@ -1,9 +1,9 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { WorkspaceSidebar } from "@/features/workspaces/components";
-import { WORKSPACE_BASE_PATH } from "@/features/workspaces/constants";
-import { AgentSidebar } from "../agents/_components/agent-sidebar";
+import { AgentSidebar } from "@/features/agents/components";
+import { WORKSPACE_BASE_PATH } from "../constants";
+import { WorkspaceSidebar } from "./workspace-sidebar";
 
 export function WorkspaceDynamicSidebar({
   workspaceId,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { getWorkspacePath } from "@/features/workspaces/constants";
 import { Button } from "@/components/ui/button";
 
 interface KnowledgeFormFooterProps {
@@ -24,13 +25,14 @@ export function KnowledgeFormFooter({
 }: KnowledgeFormFooterProps) {
   const isFirstStep = currentStep === 1;
   const isLastStep = currentStep === totalSteps;
+  const workspacePath = getWorkspacePath(workspaceId);
 
   return (
     <div className="flex justify-between items-center pt-6 mt-8 border-t border-neutral-200">
       {/* Cancel on step 1, or Back on subsequent steps */}
       {isFirstStep ? (
         <Link
-          href={`/w/${workspaceId}/knowledge`}
+          href={`${workspacePath}/knowledge`}
           className="px-4 py-2 text-sm font-semibold text-neutral-900 hover:text-neutral-700 bg-transparent transition-colors cursor-pointer active:scale-[0.99] inline-flex items-center justify-center rounded-xl"
         >
           Cancel

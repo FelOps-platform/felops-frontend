@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormContext } from "react-hook-form";
-import type { AgentFormData } from "../agent-form.schema";
+import type { AgentFormData } from "../../schema";
 
 export function BasicInfoStep() {
   const {

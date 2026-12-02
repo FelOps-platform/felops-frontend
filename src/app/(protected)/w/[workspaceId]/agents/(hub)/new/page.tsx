@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AgentStepperForm } from "../../_components/agent-stepper";
+import { AgentStepperForm } from "@/features/agents/components";
 
 async function NewAgentContent({
   params,

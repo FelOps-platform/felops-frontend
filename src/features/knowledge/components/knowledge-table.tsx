@@ -7,9 +7,8 @@ import {
   Trash2,
   Shield,
   Search,
-  ExternalLink,
 } from "lucide-react";
-import type { KnowledgeItem } from "@/features/knowledge";
+import type { KnowledgeItem } from "../types";
 import { useKnowledgeFilters } from "../hooks/use-knowledge-filters";
 import { KnowledgeToolbar } from "./knowledge-toolbar";
 import {

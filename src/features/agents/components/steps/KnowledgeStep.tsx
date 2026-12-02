@@ -2,12 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { Database, Plus, Check } from "lucide-react";
-import {
-  getWorkspaceKnowledge,
-  type KnowledgeItem,
-} from "@/features/knowledge";
+import type { KnowledgeItem } from "@/features/knowledge";
+import { getWorkspaceKnowledge } from "@/features/knowledge/service";
 
-export function KnowledgeStep() {
+export function KnowledgeStep({ workspaceId }: { workspaceId: string }) {
   const [items, setItems] = useState<KnowledgeItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -17,8 +15,7 @@ export function KnowledgeStep() {
     async function load() {
       try {
         setIsLoading(true);
-        // Default workspace knowledge for agent creation configuration
-        const data = await getWorkspaceKnowledge("default_workspace");
+        const data = await getWorkspaceKnowledge(workspaceId);
         if (isMounted) {
           setItems(data);
         }
@@ -34,7 +31,7 @@ export function KnowledgeStep() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [workspaceId]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>

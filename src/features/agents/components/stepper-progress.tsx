@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
-import type { StepConfig } from "./agent-form.schema";
+import type { StepConfig } from "../schema";
 
 interface StepperProgressProps {
   steps: StepConfig[];

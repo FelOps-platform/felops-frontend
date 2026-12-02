@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AddKnowledgeForm } from "../_components/add-knowledge/add-knowledge-form";
+import { AddKnowledgeForm } from "@/features/knowledge/components";
 
 interface NewKnowledgePageProps {
   params: Promise<{ workspaceId: string }>;

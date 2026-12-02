@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Upload,
@@ -12,15 +12,15 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
+import { getWorkspacePath } from "@/features/workspaces/constants";
+import { createWorkspaceKnowledge } from "../../service";
 import {
-  createWorkspaceKnowledge,
   addKnowledgeSchema,
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE,
   normalizeUrl,
-  KnowledgeApiError,
-  type CreateKnowledgeInput,
-} from "@/features/knowledge";
+} from "../../schema";
+import { KnowledgeApiError, type CreateKnowledgeInput } from "../../types";
 import { WizardShell } from "@/components/common/wizard-shell";
 import { Input } from "@/components/ui/input";
 import { KnowledgeStepper } from "./knowledge-stepper";
@@ -52,6 +52,7 @@ const STEP_SUBTITLES: Record<number, string> = {
 
 export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
   const router = useRouter();
+  const workspacePath = getWorkspacePath(workspaceId);
   const totalSteps = 3;
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -73,9 +74,9 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
   }, [toast]);
 
   const {
+    control,
     register,
     handleSubmit,
-    watch,
     setValue,
     getValues,
     setError,
@@ -93,10 +94,10 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
     },
   });
 
-  const sourceType = watch("sourceType");
-  const selectedFile = watch("file");
-  const websiteUrl = watch("url") || "";
-  const sourceName = watch("name") || "";
+  const sourceType = useWatch({ control, name: "sourceType" });
+  const selectedFile = useWatch({ control, name: "file" });
+  const websiteUrl = useWatch({ control, name: "url" }) || "";
+  const sourceName = useWatch({ control, name: "name" }) || "";
 
   // Switch source types cleanly without wiping manually entered name/description
   const handleSourceTypeChange = (newType: "file" | "website") => {
@@ -332,7 +333,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
       }
 
       await createWorkspaceKnowledge(workspaceId, payload);
-      router.push(`/w/${workspaceId}/knowledge`);
+      router.push(`${workspacePath}/knowledge`);
     } catch (err: unknown) {
       if (err instanceof KnowledgeApiError) {
         if (err.code === "DUPLICATE_SOURCE") {
@@ -400,7 +401,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
 
   return (
     <WizardShell
-      backHref={`/w/${workspaceId}/knowledge`}
+      backHref={`${workspacePath}/knowledge`}
       backTitle="Back to Knowledge"
       title="Add Knowledge Source"
       subtitle={`Step ${currentStep} of ${totalSteps} — ${STEP_SUBTITLES[currentStep]}`}

@@ -6,11 +6,12 @@ import { ChevronLeft } from "lucide-react";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { getWorkspacePath } from "@/features/workspaces/constants";
 import {
   STEPS,
   agentFormSchema,
   type AgentFormData,
-} from "./agent-form.schema";
+} from "../schema";
 import { StepperProgress } from "./stepper-progress";
 import { StepperNavigation } from "./stepper-navigation";
 import { BasicInfoStep } from "./steps/BasicInfoStep";
@@ -23,6 +24,7 @@ export interface AgentStepperFormProps {
 }
 
 export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
+  const workspacePath = getWorkspacePath(workspaceId);
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -81,7 +83,7 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
       case 2:
         return <ActionsStep workspaceId={workspaceId} />;
       case 3:
-        return <KnowledgeStep />;
+        return <KnowledgeStep workspaceId={workspaceId} />;
       case 4:
         return <ReviewStep />;
       default:
@@ -95,7 +97,7 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
       <div className="flex justify-between items-center mb-8 pb-5">
         <div className="flex items-center gap-3.5">
           <Link
-            href={`/w/${workspaceId}/agents`}
+            href={`${workspacePath}/agents`}
             className="w-10 h-10 rounded-xl border border-secondary-50/20 bg-secondary-900/60 flex items-center justify-center text-secondary-200 hover:bg-secondary-900 hover:text-secondary-50 transition-all shadow-xs cursor-pointer"
             title="Back to Agents"
           >

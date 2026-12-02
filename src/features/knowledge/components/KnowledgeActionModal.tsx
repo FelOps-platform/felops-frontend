@@ -8,14 +8,13 @@ import {
   RotateCw,
   Trash2,
   Bot,
-  CheckCircle2,
 } from "lucide-react";
-import {
-  type KnowledgeItem,
-  type KnowledgeModalType,
-  type AssignedAgent,
-  formatKnowledgeErrorMessage,
-} from "@/features/knowledge";
+import type {
+  KnowledgeItem,
+  KnowledgeModalType,
+  AssignedAgent,
+} from "../types";
+import { formatKnowledgeErrorMessage } from "../mappers";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 

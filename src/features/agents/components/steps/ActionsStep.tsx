@@ -4,17 +4,17 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useFormContext } from "react-hook-form";
 import { Bot, Check, Search } from "lucide-react";
-import type { AgentFormData } from "../agent-form.schema";
-import {
-  getWorkspaceActions,
-  type WorkspaceAction,
-} from "../../services/actions.service";
+import { getWorkspacePath } from "@/features/workspaces/constants";
+import type { AgentFormData } from "../../schema";
+import { getWorkspaceActions } from "../../service";
+import type { WorkspaceAction } from "../../types";
 
 interface ActionsStepProps {
   workspaceId: string;
 }
 
 export function ActionsStep({ workspaceId }: ActionsStepProps) {
+  const workspacePath = getWorkspacePath(workspaceId);
   const { watch, setValue } = useFormContext<AgentFormData>();
   const selectedActionIds = watch("actionIds") || [];
 
@@ -94,7 +94,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
           </p>
 
           <Link
-            href={`/w/${workspaceId}/integrations`}
+            href={`${workspacePath}/integrations`}
             className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-secondary-500 hover:bg-secondary-600 text-secondary-50 transition-all shadow-xs hover:shadow-sm active:scale-[0.99]"
           >
             <span>Open Integration & Actions</span>
