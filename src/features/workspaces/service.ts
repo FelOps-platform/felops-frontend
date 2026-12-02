@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
+import { WORKSPACES_API_PATH } from "./constants";
 import { mapWorkspaceDtoToWorkspace } from "./mappers";
 import { workspaceListResponseSchema, workspaceResponseSchema } from "./schema";
 import type { Workspace } from "./types";
@@ -22,7 +23,7 @@ export async function getWorkspaces(): Promise<Workspace[]> {
     throw new Error("Your session has expired. Please sign in again.");
   }
 
-  const res = await fetch(`${API_URL}/api/v1/workspaces`, {
+  const res = await fetch(`${API_URL}${WORKSPACES_API_PATH}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -56,7 +57,7 @@ export async function getWorkspaceById(
   }
 
   const res = await fetch(
-    `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}`,
+    `${API_URL}${WORKSPACES_API_PATH}/${encodeURIComponent(workspaceId)}`,
     {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
@@ -93,7 +94,7 @@ export async function createWorkspace(name: string): Promise<Workspace> {
     throw new Error("Your session has expired. Please sign in again.");
   }
 
-  const res = await fetch(`${API_URL}/api/v1/workspaces`, {
+  const res = await fetch(`${API_URL}${WORKSPACES_API_PATH}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

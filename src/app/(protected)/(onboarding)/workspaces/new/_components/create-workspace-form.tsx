@@ -10,6 +10,10 @@ import {
   createWorkspaceSchema,
   type CreateWorkspaceInput,
 } from "@/features/workspaces";
+import {
+  getWorkspacePath,
+  WORKSPACES_PATH,
+} from "@/features/workspaces/constants";
 import { createWorkspaceAction } from "@/features/workspaces/actions";
 
 export function CreateWorkspaceForm() {
@@ -40,7 +44,7 @@ export function CreateWorkspaceForm() {
         return;
       }
 
-      router.push(`/w/${result.data.id}`);
+      router.push(getWorkspacePath(result.data.id));
       router.refresh();
     } catch {
       setGeneralError("Something went wrong. Please try again.");
@@ -107,7 +111,7 @@ export function CreateWorkspaceForm() {
 
         <div className="flex items-center justify-center text-xs text-neutral-400 pt-2">
           <Link
-            href="/workspaces"
+            href={WORKSPACES_PATH}
             className="text-neutral-400 hover:text-secondary-50 transition-colors"
           >
             Cancel and return to workspaces

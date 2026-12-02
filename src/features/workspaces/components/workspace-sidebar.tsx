@@ -5,7 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "@/features/auth/components";
-import { getWorkspaceInitials } from "@/features/workspaces";
+import { getWorkspaceInitials } from "../mappers";
+import { getWorkspacePath } from "../constants";
 import {
   LayoutDashboard,
   Bot,
@@ -83,6 +84,7 @@ function WorkspaceSidebarContent({
   onWorkspaceClick,
 }: WorkspaceSidebarProps) {
   const pathname = usePathname();
+  const workspacePath = getWorkspacePath(workspaceId);
 
   const activeWorkspaceName = workspaceName || "Workspace";
   const workspaceInitials = getWorkspaceInitials(activeWorkspaceName);
@@ -153,9 +155,9 @@ function WorkspaceSidebarContent({
           </p>
           <nav className="space-y-0.5">
             <Link
-              href={`/w/${workspaceId}`}
+              href={workspacePath}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname === `/w/${workspaceId}`
+                pathname === workspacePath
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -165,9 +167,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`/w/${workspaceId}/agents`}
+              href={`${workspacePath}/agents`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/agents`)
+                pathname.startsWith(`${workspacePath}/agents`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -177,9 +179,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`/w/${workspaceId}/integrations`}
+              href={`${workspacePath}/integrations`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/integrations`)
+                pathname.startsWith(`${workspacePath}/integrations`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -189,9 +191,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`/w/${workspaceId}/knowledge`}
+              href={`${workspacePath}/knowledge`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/knowledge`)
+                pathname.startsWith(`${workspacePath}/knowledge`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -201,9 +203,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`/w/${workspaceId}/conversations`}
+              href={`${workspacePath}/conversations`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/conversations`)
+                pathname.startsWith(`${workspacePath}/conversations`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -213,9 +215,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`/w/${workspaceId}/audit-trail`}
+              href={`${workspacePath}/audit-trail`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/audit-trail`)
+                pathname.startsWith(`${workspacePath}/audit-trail`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -233,9 +235,9 @@ function WorkspaceSidebarContent({
           </p>
           <nav className="space-y-0.5">
             <Link
-              href={`/w/${workspaceId}/policies`}
+              href={`${workspacePath}/policies`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/policies`)
+                pathname.startsWith(`${workspacePath}/policies`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}
@@ -245,9 +247,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`/w/${workspaceId}/settings`}
+              href={`${workspacePath}/settings`}
               className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
-                pathname.startsWith(`/w/${workspaceId}/settings`)
+                pathname.startsWith(`${workspacePath}/settings`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:text-secondary-50"
               }`}

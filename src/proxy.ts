@@ -7,8 +7,16 @@ import {
 } from '@/features/auth/constants';
 import { getSafeRedirectPath } from '@/features/auth/mappers';
 import { isSessionTokenValid } from '@/features/auth/token';
+import {
+  WORKSPACE_BASE_PATH,
+  WORKSPACES_PATH,
+} from '@/features/workspaces/constants';
 
-const PROTECTED_PREFIXES = ['/w', '/workspaces', '/account'] as const;
+const PROTECTED_PREFIXES = [
+  WORKSPACE_BASE_PATH,
+  WORKSPACES_PATH,
+  '/account',
+] as const;
 const AUTH_ENTRY_ROUTES = [
   '/sign-in',
   '/sign-up',

@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { WorkspaceSidebar } from "./workspace-sidebar";
+import { WorkspaceSidebar } from "@/features/workspaces/components";
+import { WORKSPACE_BASE_PATH } from "@/features/workspaces/constants";
 import { AgentSidebar } from "../agents/_components/agent-sidebar";
 
 export function WorkspaceDynamicSidebar({
@@ -17,7 +18,9 @@ export function WorkspaceDynamicSidebar({
   // Exclude /w/[workspaceId]/agents or /w/[workspaceId]/agents/new
   const escapedWorkspaceId = workspaceId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const agentMatch = pathname.match(
-    new RegExp(`^/w/${escapedWorkspaceId}/agents/([^/]+)(?:/.*)?$`),
+    new RegExp(
+      `^${WORKSPACE_BASE_PATH}/${escapedWorkspaceId}/agents/([^/]+)(?:/.*)?$`,
+    ),
   );
 
   const potentialAgentId = agentMatch ? agentMatch[1] : null;

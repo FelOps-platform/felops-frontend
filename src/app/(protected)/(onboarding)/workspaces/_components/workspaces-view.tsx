@@ -13,6 +13,10 @@ import {
 import { Button } from "@/components/ui";
 import { SignOutButton } from "@/features/auth/components";
 import { getWorkspaceInitials, type Workspace } from "@/features/workspaces";
+import {
+  getWorkspacePath,
+  NEW_WORKSPACE_PATH,
+} from "@/features/workspaces/constants";
 import { getWorkspacesAction } from "@/features/workspaces/actions";
 
 export function WorkspacesView() {
@@ -149,7 +153,7 @@ export function WorkspacesView() {
             type="button"
             variant="primary"
             size="lg"
-            onClick={() => router.push("/workspaces/new")}
+            onClick={() => router.push(NEW_WORKSPACE_PATH)}
             className="w-full"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
@@ -165,7 +169,7 @@ export function WorkspacesView() {
             {workspaces.map((ws) => (
               <Link
                 key={ws.id}
-                href={`/w/${ws.id}`}
+                href={getWorkspacePath(ws.id)}
                 className="group flex items-center justify-between p-3.5 rounded-xl bg-secondary-50 border border-secondary-50/20 hover:border-secondary-50 hover:bg-secondary-950 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -196,7 +200,7 @@ export function WorkspacesView() {
           </div>
 
           <Link
-            href="/workspaces/new"
+            href={NEW_WORKSPACE_PATH}
             className="w-full mt-2 py-3.5 px-4 rounded-xl bg-secondary-500 text-secondary-50 font-bold text-sm hover:bg-secondary-600 transition-colors shadow-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
