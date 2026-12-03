@@ -43,11 +43,11 @@ export function AppFrame({
       >
         {sidebar}
 
-        {/* Mobile-only close control */}
+        {/* Mobile-only close control*/}
         <button
           type="button"
           onClick={closeMobileSidebar}
-          className="absolute right-4 top-4 z-50 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-secondary-50/10 bg-secondary-900/95 text-secondary-50 shadow-sm transition-colors hover:bg-secondary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 md:hidden"
+          className="absolute right-4 top-4 z-50 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-secondary-50/10 bg-secondary-950 text-secondary-50 transition-colors hover:bg-secondary-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 md:hidden"
           aria-label="Close sidebar"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -70,7 +70,7 @@ export function AppFrame({
 
           <Link
             href="/"
-            className="inline-flex items-center gap-2 transition-opacity hover:opacity-90"
+            className="absolute left-1/2 -translate-x-1/2 rounded-lg transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
           >
             <span className="relative block h-7 w-7 shrink-0">
               <Image
@@ -80,9 +80,6 @@ export function AppFrame({
                 priority
                 className="object-contain"
               />
-            </span>
-            <span className="text-sm font-bold tracking-tight text-secondary-50">
-              FelOps
             </span>
           </Link>
         </div>
