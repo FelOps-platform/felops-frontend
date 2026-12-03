@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { AppFrame } from '@/components/layout';
-import { WorkspaceDynamicSidebar } from '@/features/workspaces/components';
+import { WorkspaceSidebar } from '@/features/workspaces/components';
 import { getWorkspaceById } from '@/features/workspaces/service';
 
 export default async function WorkspaceUnifiedLayout({
@@ -20,7 +20,7 @@ export default async function WorkspaceUnifiedLayout({
   return (
     <AppFrame
       sidebar={
-        <WorkspaceDynamicSidebar
+        <WorkspaceSidebar
           workspaceId={workspaceId}
           workspaceName={workspace.name}
         />
