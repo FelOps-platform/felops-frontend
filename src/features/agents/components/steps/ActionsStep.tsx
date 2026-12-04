@@ -130,7 +130,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-sm font-bold text-neutral-900 tracking-tight">
+        <h2 className="text-base font-bold text-neutral-900 tracking-tight">
           Assign Workspace Actions
         </h2>
         <p className="text-xs text-secondary-400 mt-1">

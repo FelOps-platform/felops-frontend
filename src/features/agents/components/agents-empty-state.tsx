@@ -6,14 +6,14 @@ export function AgentsEmptyState({ workspaceId }: { workspaceId: string }) {
   const workspacePath = getWorkspacePath(workspaceId);
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border  border-secondary-50 bg-neutral-50 px-6 py-16 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-secondary-950 bg-secondary-950 text-secondary-50">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-secondary-50/10 bg-neutral-950/30 px-6 py-16 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-secondary-500/20 bg-secondary-500/10 text-secondary-300">
         <Bot className="h-7 w-7" aria-hidden="true" />
       </span>
-      <h2 className="mt-4 text-base font-semibold text-secondary-950">
+      <h2 className="mt-4 text-base font-semibold text-secondary-50">
         Create your first Agent
       </h2>
-      <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-secondary-300">
+      <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-neutral-400">
         Agents use the Actions available in your Workspace to carry out governed
         business tasks.
       </p>
@@ -29,7 +29,7 @@ export function AgentsEmptyState({ workspaceId }: { workspaceId: string }) {
 
         <Link
           href={`${workspacePath}/integrations`}
-          className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-secondary-50/20 bg-secondary-950 px-4 py-2.5 text-xs font-semibold text-secondary-50 transition-colors hover:bg-secondary-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+          className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2.5 text-xs font-semibold text-secondary-50 transition-colors hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
         >
           <span>Review Workspace Actions</span>
         </Link>

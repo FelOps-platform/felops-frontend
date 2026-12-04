@@ -13,7 +13,7 @@ import { StepperNavigation } from "./stepper-navigation";
 import { BasicInfoStep } from "./steps/BasicInfoStep";
 import { ActionsStep } from "./steps/ActionsStep";
 import { KnowledgeStep } from "./steps/knowledge-step";
-import { ReviewStep } from "./steps/ReviewStep";
+import { ReviewStep } from "./steps/review-step";
 
 export interface AgentStepperFormProps {
   workspaceId: string;
@@ -22,7 +22,6 @@ export interface AgentStepperFormProps {
 export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
   const workspacePath = getWorkspacePath(workspaceId);
   const [currentStep, setCurrentStep] = useState(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const methods = useForm<AgentFormData>({
     resolver: zodResolver(agentFormSchema),
@@ -55,20 +54,15 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
     }
   };
 
-  const handleStepClick = (stepId: number) => {
-    if (stepId < currentStep) {
+  const goToStep = (stepId: number) => {
+    if (stepId >= 1 && stepId <= STEPS.length) {
       setCurrentStep(stepId);
     }
   };
 
-  const onSubmit = async (data: AgentFormData) => {
-    try {
-      setIsSubmitting(true);
-      console.log("Agent creation payload ready for submission:", data);
-    } catch (error) {
-      console.error("Failed to create agent:", error);
-    } finally {
-      setIsSubmitting(false);
+  const handleStepClick = (stepId: number) => {
+    if (stepId < currentStep) {
+      goToStep(stepId);
     }
   };
 
@@ -81,7 +75,9 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
       case 3:
         return <KnowledgeStep workspaceId={workspaceId} />;
       case 4:
-        return <ReviewStep />;
+        return (
+          <ReviewStep workspaceId={workspaceId} goToStep={goToStep} />
+        );
       default:
         return null;
     }
@@ -121,26 +117,18 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
 
         <FormProvider {...methods}>
           <div className="lg:col-span-8 bg-neutral-50 border border-neutral-200 rounded-2xl p-6 sm:p-8">
-            <form
-              onSubmit={(e) => {
-                if (currentStep < STEPS.length) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  return;
-                }
-                methods.handleSubmit(onSubmit)(e);
-              }}
-            >
+            <form onSubmit={(e) => e.preventDefault()}>
               {renderStepContent()}
 
               {/* Navigation Action Buttons */}
-              <StepperNavigation
-                currentStep={currentStep}
-                totalSteps={STEPS.length}
-                onBack={handleBack}
-                onNext={handleNext}
-                isSubmitting={isSubmitting}
-              />
+              {currentStep < STEPS.length && (
+                <StepperNavigation
+                  currentStep={currentStep}
+                  totalSteps={STEPS.length}
+                  onBack={handleBack}
+                  onNext={handleNext}
+                />
+              )}
             </form>
           </div>
         </FormProvider>

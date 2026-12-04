@@ -19,6 +19,8 @@ export interface Agent {
   updatedAt: string;
 }
 
+export type AgentStatusFilter = "all" | "configured" | "draft";
+
 export interface PaginationMeta {
   page: number;
   limit: number;
@@ -30,3 +32,14 @@ export interface PaginatedAgents {
   data: Agent[];
   meta: PaginationMeta;
 }
+
+export interface CreateAgentInput {
+  name: string;
+  instructions: string;
+  toolKeys: string[];
+  sourceIds: number[];
+}
+
+export type AgentActionResult =
+  | { ok: true }
+  | { ok: false; error: string };

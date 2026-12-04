@@ -2,7 +2,7 @@ import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
 import { agentListResponseSchema } from "./schema";
-import type { PaginatedAgents } from "./types";
+import type { CreateAgentInput, PaginatedAgents } from "./types";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -15,6 +15,7 @@ const AGENTS_PAGE_LIMIT = 20;
 export async function getAgents(
   workspaceId: string,
   page: number = 1,
+  search: string = "",
 ): Promise<PaginatedAgents> {
   if (!API_URL) {
     throw new Error("Agents service is not configured.");
@@ -30,6 +31,12 @@ export async function getAgents(
     page: String(page),
     limit: String(AGENTS_PAGE_LIMIT),
   });
+
+  const trimmedSearch = search.trim();
+
+  if (trimmedSearch) {
+    query.set("search", trimmedSearch);
+  }
 
   const res = await fetch(
     `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/agents?${query.toString()}`,
@@ -52,4 +59,103 @@ export async function getAgents(
   }
 
   return parsed.data;
+}
+
+interface AgentApiErrorPayload {
+  error?: {
+    code?: string;
+    details?: unknown[];
+  };
+}
+
+function getCreateAgentErrorMessage(
+  status: number,
+  payload: AgentApiErrorPayload | null,
+): string {
+  const code = payload?.error?.code;
+
+  if (code === "DUPLICATE_NAME") {
+    return "An agent with this name already exists in this workspace.";
+  }
+
+  if (code === "VALIDATION_ERROR") {
+    return "Some selected Actions or Knowledge sources are invalid. Please review your selections and try again.";
+  }
+
+  if (code === "NOT_FOUND") {
+    return "This workspace could not be found. Please refresh the page and try again.";
+  }
+
+  if (code === "UNAUTHENTICATED" || status === 401) {
+    return "Your session has expired. Please sign in again.";
+  }
+
+  if (status === 409) {
+    return "An agent with this name already exists in this workspace.";
+  }
+
+  if (status === 413) {
+    return "The request is too large. Please remove some selections and try again.";
+  }
+
+  if (status === 422) {
+    return "Some selected Actions or Knowledge sources are invalid. Please review your selections and try again.";
+  }
+
+  if (status >= 500) {
+    return "The server is unavailable right now. Please try again in a moment.";
+  }
+
+  return "Unable to create the agent. Please try again.";
+}
+
+export async function createAgent(
+  workspaceId: string,
+  input: CreateAgentInput,
+): Promise<void> {
+  if (!API_URL) {
+    throw new Error("Agents service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  let res: Response;
+
+  try {
+    res = await fetch(
+      `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/agents`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: input.name,
+          instructions: input.instructions,
+          toolKeys: input.toolKeys,
+          sourceIds: input.sourceIds,
+        }),
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
+    );
+  }
+
+  if (res.status === 201) {
+    return;
+  }
+
+  const payload = (await res
+    .json()
+    .catch(() => null)) as AgentApiErrorPayload | null;
+
+  throw new Error(getCreateAgentErrorMessage(res.status, payload));
 }
