@@ -12,18 +12,16 @@ export function BasicInfoStep() {
 
   return (
     <div className="space-y-6">
-      {/* Step Header */}
       <div>
-        <h2 className="text-xl font-bold text-neutral-900 tracking-tight">
+        <h2 className="text-m font-bold text-neutral-900 tracking-tight">
           Basic information
         </h2>
-        <p className="text-sm text-secondary-500 mt-1">
-          Give the Agent a clear name and describe how it should work.
+        <p className="text-xs text-secondary-400 mt-1">
+          Give the Agent an unique name and describe how it should work.
         </p>
       </div>
 
       <div className="space-y-5">
-        {/* Agent Name Field */}
         <div className="space-y-1.5">
           <label
             htmlFor="agent-name"
@@ -34,7 +32,7 @@ export function BasicInfoStep() {
           <input
             id="agent-name"
             type="text"
-            placeholder="e.g. Customer Support Assistant"
+            placeholder="e.g. Technical Support"
             aria-invalid={Boolean(errors.name)}
             aria-describedby={errors.name ? "agent-name-error" : undefined}
             {...register("name", {
@@ -57,7 +55,8 @@ export function BasicInfoStep() {
             </p>
           ) : (
             <p className="text-xs text-secondary-500 mt-1">
-              Use a name that reflects the Agent&apos;s primary role or responsibility.
+              Use a name that reflects the Agent&apos;s primary role or
+              responsibility.
             </p>
           )}
         </div>
@@ -73,7 +72,7 @@ export function BasicInfoStep() {
           <textarea
             id="agent-instructions"
             rows={5}
-            placeholder="Describe the Agent’s responsibilities, expected behavior, constraints, and when it should ask for clarification."
+            placeholder="e.g. You are a customer onboarding agent. Help new clients set up their accounts and answer billing questions. Never issue refunds escalate those to a manager, and ask for clarification if the account tier is missing."
             aria-invalid={Boolean(errors.instructions)}
             aria-describedby={
               errors.instructions ? "agent-instructions-error" : undefined

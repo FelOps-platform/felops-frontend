@@ -2,12 +2,12 @@ import { execSync } from "node:child_process";
 
 // Edit DOC_MAP to customize path-to-doc reminder rules (checked in order; matching rules accumulate).
 const DOC_MAP = [
-  { match: (p) => p.startsWith("src/app/(protected)/w/[workspaceId]/agents/"), doc: "docs/features/agents.md" },
-  { match: (p) => p.includes("/(workspace)/knowledge/"), doc: "docs/features/knowledge.md" },
-  { match: (p) => p.startsWith("src/app/(auth)/"), doc: "docs/features/auth.md" },
-  { match: (p) => p.startsWith("src/app/(onboarding)/"), doc: "docs/features/workspaces.md" },
+  { match: (p) => p.startsWith("src/features/agents/") || /src\/app\/.*\/agents\//.test(p), doc: "docs/features/agents.md" },
+  { match: (p) => p.startsWith("src/features/knowledge/") || /src\/app\/.*\/knowledge\//.test(p), doc: "docs/features/knowledge.md" },
+  { match: (p) => p.startsWith("src/features/auth/") || /src\/app\/.*\/(auth)\//.test(p), doc: "docs/features/auth.md" },
+  { match: (p) => p.startsWith("src/features/workspaces/") || /src\/app\/.*\/(onboarding)\//.test(p), doc: "docs/features/workspaces.md" },
   { match: (p) => p === "src/app/globals.css" || p.startsWith("src/components/ui/"), doc: "docs/design-system.md" },
-  { match: (p) => p.includes("/schemas/"), doc: "docs/forms-and-validation.md" },
+  { match: (p) => p.startsWith("src/features/") && /\/(schema|schemas)\//.test(p) || /\/schema\.[^/]+$/.test(p), doc: "docs/forms-and-validation.md" },
 ];
 
 const gitLines = (cmd, cwd) =>
@@ -26,7 +26,7 @@ export const DocReminderPlugin = async ({ directory }) => ({
         ...gitLines("git ls-files --others --exclude-standard", cwd),
       ];
       const srcFiles = changed.filter((p) => p.startsWith("src/"));
-      if (srcFiles.length === 0 || changed.some((p) => p.startsWith("docs/"))) return;
+      if (srcFiles.length === 0) return;
 
       const docs = new Set();
       for (const file of srcFiles) {
@@ -34,8 +34,10 @@ export const DocReminderPlugin = async ({ directory }) => ({
         if (hits.length) hits.forEach((h) => docs.add(h.doc));
         else docs.add("docs/status.md");
       }
+      const missingDocs = [...docs].filter((doc) => !changed.includes(doc));
+      if (missingDocs.length === 0) return;
       console.log(
-        `[doc-reminder] Changes in src/ (${srcFiles.length} file(s)), no docs/ updated. Check: ${[...docs].join(", ")}`
+        `[doc-reminder] Changes in src/ (${srcFiles.length} file(s)). Check: ${missingDocs.join(", ")}`
       );
     } catch {
       // Fail silently if git is unavailable or repo has no commits.

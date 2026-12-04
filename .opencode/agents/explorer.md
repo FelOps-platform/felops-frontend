@@ -25,14 +25,15 @@ Read-only exploration agent for the FelOps frontend.
 ## Repo Context
 - Read `AGENTS.md` first: Next.js 16 (`16.4.6`, App Router, `cacheComponents`, `partialPrefetching`) differs from older docs. Check `node_modules/next/dist/docs/` before answering framework questions.
 - Stack: Next.js 16, React 19, TypeScript, Tailwind CSS v4 (`@theme` in `src/app/globals.css`, no `tailwind.config.ts`), `react-hook-form`, `zod` 4, `lucide-react`. `next-intl` is installed but unused.
-- Route groups: `(auth)`, `(onboarding)`, `(protected)/w/[workspaceId]/...` (shared `w/[workspaceId]/layout.tsx`), `account/`.
-- Organization: route-colocated `_components/`, `schemas/`, `services/`, `hooks/`, `types/` (where used); shared UI in `src/components/common/` (`BaseCard`, `SplitLayout`) and `src/components/ui/` (`Button`, `Input`, `Label`, `Alert`, `Card`, `Modal`, currently unused and dark-theme-only).
-- Services under `services/` are mocks with TODO integration points; no real API client exists.
+- Routes live in `src/app/`, with `(auth)`, `(protected)/(onboarding)`, and `(protected)/w/[workspaceId]/(workspace)/...` route groups. Route files compose feature modules.
+- Feature organization: domain logic, schemas, services, hooks, types, and feature components live under `src/features/[feature-name]/`. Examples include `src/features/agents/schema.ts`, `service.ts`, `types.ts`, and `components/agent-stepper.tsx`; `src/features/knowledge/hooks/` contains feature hooks. Shared UI lives in `src/components/common/` and `src/components/ui/`.
+- Inspect both `src/app/` and `src/features/` for every requested feature. Treat route files as entry points and feature modules as the home for domain behavior; verify actual paths before recommending reuse.
+- Feature services currently include mocks/stubs; inspect their contents before claiming there is no real API client or integration.
 - Docs live in `README.md`, `docs/features/`, and `docs/` (`architecture.md`, `design-system.md`, `forms-and-validation.md`, `status.md`) when present.
 
 ## Task
 Map the requested feature:
-1. Where routes, components, schemas, services, hooks, and types live.
+1. Inspect matching `src/app/` routes and the complete `src/features/<feature>/` module for components, schemas, services, hooks, and types.
 2. What is built vs. UI-only mock vs. stubbed.
 3. Which components, schemas, and `globals.css` tokens (`primary`, `secondary`, `secondary2`, `neutral`, `wrong`, `right`) can be reused.
 4. Existing notes in `docs/features/` and `docs/status.md` (if present).

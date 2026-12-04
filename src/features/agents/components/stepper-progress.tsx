@@ -22,7 +22,7 @@ export function StepperProgress({
       {steps.map((step, idx) => {
         const isCompleted = currentStep > step.id;
         const isCurrent = currentStep === step.id;
-        const isClickable = step.id < currentStep;
+        const isClickable = step.id <= currentStep;
 
         return (
           <button
@@ -51,18 +51,17 @@ export function StepperProgress({
               />
             )}
 
-            {/* Step Number or Check Icon */}
             <div
-              className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-xs shrink-0 transition-all z-10 ${
+              className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-sm shrink-0 transition-all z-10 ${
                 isCompleted
-                  ? "bg-right-600 text-secondary-950 font-bold shadow-xs"
+                  ? "bg-right-600 text-secondary-950 font-bold "
                   : isCurrent
-                    ? "bg-secondary-600 text-secondary-50 shadow-md shadow-secondary-500/25 ring-4 ring-secondary-500/20"
+                    ? "bg-secondary-600 text-secondary-50"
                     : "bg-neutral-900 border border-neutral-700 text-neutral-400"
               }`}
             >
               {isCompleted ? (
-                <Check className="w-4 h-4 stroke-[2.5]" />
+                <Check className="w-4 h-4 stroke-[4.5]" />
               ) : (
                 step.id
               )}
@@ -71,7 +70,7 @@ export function StepperProgress({
             {/* Step Title & Description */}
             <div className="flex flex-col min-w-0">
               <span
-                className={`text-sm font-semibold truncate transition-colors ${
+                className={`text-sm font-semibold truncate  ${
                   isCurrent
                     ? "text-secondary-50 font-bold"
                     : isCompleted
@@ -81,7 +80,7 @@ export function StepperProgress({
               >
                 {step.title}
               </span>
-              <span className="text-xs text-neutral-500 truncate">
+              <span className="text-xs text-secondary-100 truncate">
                 {step.description}
               </span>
             </div>

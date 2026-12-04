@@ -47,3 +47,41 @@ export const STEPS: StepConfig[] = [
     description: "Confirm configuration",
   },
 ];
+
+// ---------------------------------------------------------------------------
+// 3. API Schemas
+// ---------------------------------------------------------------------------
+
+export const agentDtoSchema = z
+  .object({
+    id: z.coerce.number().int().positive(),
+    name: z.string().min(1),
+    instructionSummary: z
+      .string()
+      .nullish()
+      .transform((value) => value ?? ""),
+    assignedActionsCount: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .default(0),
+    createdAt: z
+      .string()
+      .nullish()
+      .transform((value) => value ?? ""),
+    updatedAt: z
+      .string()
+      .nullish()
+      .transform((value) => value ?? ""),
+  })
+  .passthrough();
+
+export const agentListResponseSchema = z.object({
+  data: z.array(agentDtoSchema),
+  meta: z.object({
+    page: z.coerce.number().int().positive(),
+    limit: z.coerce.number().int().positive(),
+    total: z.coerce.number().int().nonnegative(),
+    totalPages: z.coerce.number().int().nonnegative(),
+  }),
+});

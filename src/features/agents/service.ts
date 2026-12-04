@@ -1,50 +1,55 @@
-// ---------------------------------------------------------------------------
-// Actions Service: Workspace Actions API Integration Layer
-// ---------------------------------------------------------------------------
+import "server-only";
 
-import type { WorkspaceAction } from "./types";
+import { getAuthCookie } from "@/features/auth/session.server";
+import { agentListResponseSchema } from "./schema";
+import type { PaginatedAgents } from "./types";
 
-// ---------------------------------------------------------------------------
-// Mock Data (Simulating Backend Workspace Actions)
-// ---------------------------------------------------------------------------
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.WORKSPACES_API_URL ||
+  ""
+).replace(/\/+$/, "");
 
-export const MOCK_WORKSPACE_ACTIONS: WorkspaceAction[] = [
-  {
-    id: "act_slack_notify",
-    name: "Send Slack Notification",
-    description:
-      "Send alert messages or direct updates to designated Slack channels.",
-  },
-  {
-    id: "act_hubspot_lead",
-    name: "Create or Update CRM Lead",
-    description:
-      "Sync leads, update lifecycle stages, and log contact activity in HubSpot.",
-  },
-  {
-    id: "act_github_dispatch",
-    name: "Dispatch GitHub Workflow",
-    description:
-      "Trigger CI/CD pipelines, release automations, or incident rollback dispatches.",
-  },
-  {
-    id: "act_linear_issue",
-    name: "File Linear Ticket",
-    description:
-      "Automatically create tracked bug reports and feature tasks with priority tags.",
-  },
-  {
-    id: "act_stripe_invoice",
-    name: "Draft Stripe Customer Invoice",
-    description:
-      "Create draft invoices and send payment links for approved customer orders.",
-  },
-];
+const AGENTS_PAGE_LIMIT = 20;
 
-export async function getWorkspaceActions(
+export async function getAgents(
   workspaceId: string,
-): Promise<WorkspaceAction[]> {
-  void workspaceId;
-  // TODO: Fetch workspace actions from API
-  return MOCK_WORKSPACE_ACTIONS;
+  page: number = 1,
+): Promise<PaginatedAgents> {
+  if (!API_URL) {
+    throw new Error("Agents service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(AGENTS_PAGE_LIMIT),
+  });
+
+  const res = await fetch(
+    `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/agents?${query.toString()}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    },
+  );
+
+  if (!res.ok) {
+    throw new Error("Unable to load agents. Please try again.");
+  }
+
+  const parsed = agentListResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected agents response.");
+  }
+
+  return parsed.data;
 }
