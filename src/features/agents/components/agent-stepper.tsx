@@ -12,7 +12,7 @@ import { StepperProgress } from "./stepper-progress";
 import { StepperNavigation } from "./stepper-navigation";
 import { BasicInfoStep } from "./steps/BasicInfoStep";
 import { ActionsStep } from "./steps/ActionsStep";
-import { KnowledgeStep } from "./steps/KnowledgeStep";
+import { KnowledgeStep } from "./steps/knowledge-step";
 import { ReviewStep } from "./steps/ReviewStep";
 
 export interface AgentStepperFormProps {
