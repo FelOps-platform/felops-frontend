@@ -5,8 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "@/features/auth/components";
-import { getWorkspaceInitials } from "../mappers";
 import { getWorkspacePath } from "../constants";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 import {
   LayoutDashboard,
   Bot,
@@ -18,13 +18,11 @@ import {
   Settings,
   User,
   CreditCard,
-  ChevronDown,
 } from "lucide-react";
 
 interface WorkspaceSidebarProps {
   workspaceId: string;
   workspaceName?: string;
-  onWorkspaceClick?: () => void;
 }
 
 export function WorkspaceSidebarFallback() {
@@ -35,7 +33,7 @@ export function WorkspaceSidebarFallback() {
         <div className="px-5 py-5 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-2.5 rounded-lg transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
           >
             <div className="relative h-7 w-7 shrink-0">
               <Image
@@ -60,7 +58,7 @@ export function WorkspaceSidebarFallback() {
 
         {/* Workspace Button Placeholder */}
         <div className="px-3 pt-3 pb-2">
-          <div className="w-4/5 h-12 rounded-xl bg-neutral-900 border border-secondary-50/20 animate-pulse" />
+          <div className="w-full h-12 rounded-xl bg-neutral-900 border border-secondary-50/20 animate-pulse" />
         </div>
       </div>
 
@@ -68,9 +66,9 @@ export function WorkspaceSidebarFallback() {
         <div className="space-y-2">
           <div className="h-3 w-16 bg-neutral-800 rounded animate-pulse" />
           <div className="space-y-1">
-            <div className="h-10 w-4/5 bg-neutral-900/60 rounded-xl animate-pulse" />
-            <div className="h-10 w-4/5 bg-neutral-900/60 rounded-xl animate-pulse" />
-            <div className="h-10 w-4/5 bg-neutral-900/60 rounded-xl animate-pulse" />
+            <div className="h-10 w-full bg-neutral-900/60 rounded-xl animate-pulse" />
+            <div className="h-10 w-full bg-neutral-900/60 rounded-xl animate-pulse" />
+            <div className="h-10 w-full bg-neutral-900/60 rounded-xl animate-pulse" />
           </div>
         </div>
       </div>
@@ -81,13 +79,11 @@ export function WorkspaceSidebarFallback() {
 function WorkspaceSidebarContent({
   workspaceId,
   workspaceName,
-  onWorkspaceClick,
 }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const workspacePath = getWorkspacePath(workspaceId);
 
   const activeWorkspaceName = workspaceName || "Workspace";
-  const workspaceInitials = getWorkspaceInitials(activeWorkspaceName);
 
   return (
     <aside className="w-full h-screen bg-secondary-950 border-r border-secondary-50/10 flex flex-col justify-between shrink-0 select-none z-30">
@@ -96,7 +92,7 @@ function WorkspaceSidebarContent({
         <div className="px-5 py-5 flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-2.5 rounded-lg transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
           >
             <div className="relative h-7 w-7 shrink-0">
               <Image
@@ -119,31 +115,11 @@ function WorkspaceSidebarContent({
           </Link>
         </div>
 
-        {/* Workspace Button */}
+        {/* Workspace Switcher */}
         <div className="px-3 pt-3 pb-2">
-          <button
-            type="button"
-            onClick={onWorkspaceClick}
-            className="w-4/5 flex items-center justify-between p-3 rounded-xl bg-neutral-900
-            border border-secondary-50 hover:border-secondary-50/40 hover:bg-neutral-900/70 
-            transition-all text-left group cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="w-7 h-7 rounded-lg bg-secondary-500 border border-secondary-800
-               text-secondary-50 font-bold text-[11px] flex items-center justify-center shrink-0"
-              >
-                {workspaceInitials}
-              </div>
-              <span className="text-xs font-semibold text-secondary-50 truncate">
-                {activeWorkspaceName}
-              </span>
-            </div>
-            <ChevronDown
-              className="w-6 h-6 text-neutral-400 group-hover:text-secondary-50 
-            transition-colors shrink-0 ml-1"
-            />
-          </button>
+          <WorkspaceSwitcher
+            currentWorkspace={{ id: workspaceId, name: activeWorkspaceName }}
+          />
         </div>
       </div>
 
@@ -156,10 +132,10 @@ function WorkspaceSidebarContent({
           <nav className="space-y-0.5">
             <Link
               href={workspacePath}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname === workspacePath
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <LayoutDashboard className="w-4 h-4 shrink-0" />
@@ -168,10 +144,10 @@ function WorkspaceSidebarContent({
 
             <Link
               href={`${workspacePath}/agents`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/agents`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <Bot className="w-4 h-4 shrink-0" />
@@ -180,10 +156,10 @@ function WorkspaceSidebarContent({
 
             <Link
               href={`${workspacePath}/integrations`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/integrations`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <Plug className="w-4 h-4 shrink-0" />
@@ -192,10 +168,10 @@ function WorkspaceSidebarContent({
 
             <Link
               href={`${workspacePath}/knowledge`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/knowledge`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <BookOpen className="w-4 h-4 shrink-0" />
@@ -204,10 +180,10 @@ function WorkspaceSidebarContent({
 
             <Link
               href={`${workspacePath}/conversations`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/conversations`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <MessageSquare className="w-4 h-4 shrink-0" />
@@ -216,10 +192,10 @@ function WorkspaceSidebarContent({
 
             <Link
               href={`${workspacePath}/audit-trail`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/audit-trail`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <History className="w-4 h-4 shrink-0" />
@@ -236,10 +212,10 @@ function WorkspaceSidebarContent({
           <nav className="space-y-0.5">
             <Link
               href={`${workspacePath}/policies`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/policies`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <ShieldCheck className="w-4 h-4 shrink-0" />
@@ -248,10 +224,10 @@ function WorkspaceSidebarContent({
 
             <Link
               href={`${workspacePath}/settings`}
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith(`${workspacePath}/settings`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <Settings className="w-4 h-4 shrink-0" />
@@ -268,10 +244,10 @@ function WorkspaceSidebarContent({
           <nav className="space-y-0.5">
             <Link
               href="/account/profile"
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith("/account/profile")
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <User className="w-4 h-4 shrink-0" />
@@ -280,17 +256,17 @@ function WorkspaceSidebarContent({
 
             <Link
               href="/account/billing"
-              className={`w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors ${
+              className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
                 pathname.startsWith("/account/billing")
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
-                  : "text-secondary-50 hover:text-secondary-50"
+                  : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
             >
               <CreditCard className="w-4 h-4 shrink-0" />
               <span>Billing</span>
             </Link>
 
-            <SignOutButton className="w-4/5 flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm text-secondary-50 hover:bg-neutral-900/60 transition-colors disabled:opacity-50 cursor-pointer" />
+            <SignOutButton className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm text-secondary-50 hover:bg-neutral-800/60 transition-colors disabled:opacity-50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500" />
           </nav>
         </div>
       </div>

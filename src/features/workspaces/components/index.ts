@@ -1,2 +1,2 @@
-export * from "./workspace-dynamic-sidebar";
 export * from "./workspace-sidebar";
+export * from "./workspace-switcher";
