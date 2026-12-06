@@ -232,7 +232,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
                     }`}
                   >
                     <label
-                      className={`flex flex-1 min-w-0 items-start gap-3.5 ${
+                      className={`flex flex-1 min-w-0 items-center gap-3.5 ${
                         action.isAvailable
                           ? "cursor-pointer"
                           : "cursor-not-allowed"
@@ -249,7 +249,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 flex w-5 h-5 shrink-0 rounded-lg items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
+                        className={`flex w-5 h-5 shrink-0 rounded-md items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
                           isSelected
                             ? "bg-secondary-500 text-secondary-50 shadow-xs"
                             : action.isAvailable
@@ -264,7 +264,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`flex w-9 h-9 rounded-full items-center justify-center text-sm font-bold shrink-0 shadow-xs ${getIntegrationAvatarStyle(action.integrationName)}`}
+                        className={`flex w-9 h-9 rounded-xl items-center justify-center text-sm font-bold shrink-0 shadow-xs ${getIntegrationAvatarStyle(action.integrationName)}`}
                       >
                         {getIntegrationInitial(action.integrationName)}
                       </span>

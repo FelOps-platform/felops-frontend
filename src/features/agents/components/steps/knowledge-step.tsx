@@ -303,7 +303,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
                     }`}
                   >
                     <label
-                      className={`flex flex-1 min-w-0 items-start gap-3.5 ${
+                      className={`flex flex-1 min-w-0 items-center gap-3.5 ${
                         isReady ? "cursor-pointer" : "cursor-not-allowed"
                       }`}
                     >
@@ -318,7 +318,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 flex w-5 h-5 shrink-0 rounded-lg items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
+                        className={`flex w-5 h-5 shrink-0 rounded-md items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
                           isSelected
                             ? "bg-secondary-500 text-secondary-50 shadow-xs"
                             : isReady
@@ -333,7 +333,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`flex w-9 h-9 rounded-full items-center justify-center shrink-0 shadow-xs ${typeBadge.avatarClassName}`}
+                        className={`flex w-9 h-9 rounded-xl items-center justify-center shrink-0 shadow-xs ${typeBadge.avatarClassName}`}
                       >
                         <TypeIcon className="w-4 h-4" />
                       </span>
