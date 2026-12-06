@@ -38,7 +38,9 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
       name: "",
       instructions: "",
       actionIds: [],
+      actions: [],
       knowledgeIds: [],
+      knowledge: [],
     },
   });
 

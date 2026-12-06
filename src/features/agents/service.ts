@@ -121,10 +121,15 @@ export async function checkAgentNameAvailability(
   return parsed.data.data.available;
 }
 
+interface AgentApiErrorDetail {
+  field?: string;
+  code?: string;
+}
+
 interface AgentApiErrorPayload {
   error?: {
     code?: string;
-    details?: unknown[];
+    details?: AgentApiErrorDetail[];
   };
 }
 
@@ -133,13 +138,31 @@ function getCreateAgentErrorMessage(
   payload: AgentApiErrorPayload | null,
 ): string {
   const code = payload?.error?.code;
+  const details = payload?.error?.details ?? [];
+  const hasField = (fields: string[]) =>
+    details.some(
+      (detail) =>
+        detail.field && fields.includes(detail.field.split(".")[0] ?? ""),
+    );
+  const hasInvalidAssignment = details.some(
+    (detail) =>
+      detail.code === "invalid_action" || detail.code === "invalid_source",
+  );
 
   if (code === "DUPLICATE_NAME") {
     return "An agent with this name already exists in this workspace.";
   }
 
   if (code === "VALIDATION_ERROR") {
-    return "Some selected Actions or Knowledge sources are invalid. Please review your selections and try again.";
+    if (hasInvalidAssignment || hasField(["actions", "sourceIds"])) {
+      return "One or more selected Actions or Knowledge sources are invalid. Please review your selections and try again.";
+    }
+
+    if (hasField(["name", "instructions"])) {
+      return "Please check the Agent name and instructions and try again.";
+    }
+
+    return "Some Agent details are invalid. Please review the form and try again.";
   }
 
   if (code === "NOT_FOUND") {
@@ -197,7 +220,7 @@ export async function createAgent(
         body: JSON.stringify({
           name: input.name,
           instructions: input.instructions,
-          toolKeys: input.toolKeys,
+          actions: input.actions,
           sourceIds: input.sourceIds,
         }),
         cache: "no-store",
@@ -209,7 +232,7 @@ export async function createAgent(
     );
   }
 
-  if (res.status === 201) {
+  if (res.ok) {
     return;
   }
 

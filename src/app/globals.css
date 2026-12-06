@@ -110,6 +110,7 @@
 
   /* Error */
   --color-error-200: #ffa2a2;
+  --color-error-800: #950101;
 }
 
 :root {

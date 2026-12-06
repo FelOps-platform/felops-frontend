@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   formatKnowledgeErrorMessage,
-  type KnowledgeItem,
   type KnowledgeStatus,
   type KnowledgeType,
 } from "@/features/knowledge";
@@ -75,11 +74,13 @@ const TYPE_BADGES: Record<
 
 export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
   const workspacePath = getWorkspacePath(workspaceId);
-  const { watch, setValue } = useFormContext<AgentFormData>();
+  const { watch, getValues, setValue } = useFormContext<AgentFormData>();
   const selectedKnowledgeIds = watch("knowledgeIds") || [];
+  const items = watch("knowledge") || [];
 
-  const [items, setItems] = useState<KnowledgeItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(
+    () => getValues("knowledge").length === 0,
+  );
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -93,9 +94,9 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
 
       try {
         const data = await getWorkspaceKnowledge(workspaceId);
-        if (isMounted) {
-          setItems(data);
-        }
+        // The form survives this step, so keep its catalog in sync even if the
+        // user navigates forward before the request settles.
+        setValue("knowledge", data, { shouldDirty: false });
       } catch (err) {
         if (isMounted) {
           setError(
@@ -116,7 +117,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
     return () => {
       isMounted = false;
     };
-  }, [workspaceId, reloadKey]);
+  }, [workspaceId, reloadKey, setValue]);
 
   const filteredItems = items.filter((item) => {
     const query = searchQuery.toLowerCase();
@@ -138,7 +139,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
     readyItemIds.length > 0 &&
     readyItemIds.every((id) => selectedKnowledgeIds.includes(id));
 
-  const handleToggleItem = (item: KnowledgeItem) => {
+  const handleToggleItem = (item: AgentFormData["knowledge"][number]) => {
     if (item.status !== "Ready") return;
 
     const currentSet = new Set(selectedKnowledgeIds);

@@ -33,10 +33,15 @@ export interface PaginatedAgents {
   meta: PaginationMeta;
 }
 
+export interface CreateAgentActionInput {
+  toolKey: string;
+  requiresApproval: boolean;
+}
+
 export interface CreateAgentInput {
   name: string;
   instructions: string;
-  toolKeys: string[];
+  actions: CreateAgentActionInput[];
   sourceIds: number[];
 }
 
