@@ -43,3 +43,7 @@ export interface CreateAgentInput {
 export type AgentActionResult =
   | { ok: true }
   | { ok: false; error: string };
+
+export type AgentNameAvailabilityResult =
+  | { ok: true; available: boolean }
+  | { ok: false; error: string };

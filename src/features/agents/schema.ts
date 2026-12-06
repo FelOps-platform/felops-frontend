@@ -4,6 +4,8 @@ import { z } from "zod";
 // 1. Zod Schemas
 // ---------------------------------------------------------------------------
 
+export const AGENT_NAME_TAKEN_MESSAGE = "This agent name is already taken.";
+
 export const agentFormSchema = z.object({
   name: z.string().trim().min(1, "Enter a name for this Agent."),
   instructions: z.string().trim().min(1, "Instructions cannot be empty."),
@@ -75,6 +77,12 @@ export const agentDtoSchema = z
       .transform((value) => value ?? ""),
   })
   .passthrough();
+
+export const agentNameAvailabilityResponseSchema = z.object({
+  data: z.object({
+    available: z.boolean(),
+  }),
+});
 
 export const agentListResponseSchema = z.object({
   data: z.array(agentDtoSchema),

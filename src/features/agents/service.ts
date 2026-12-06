@@ -1,7 +1,10 @@
 import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
-import { agentListResponseSchema } from "./schema";
+import {
+  agentListResponseSchema,
+  agentNameAvailabilityResponseSchema,
+} from "./schema";
 import type { CreateAgentInput, PaginatedAgents } from "./types";
 
 const API_URL = (
@@ -59,6 +62,63 @@ export async function getAgents(
   }
 
   return parsed.data;
+}
+
+export async function checkAgentNameAvailability(
+  workspaceId: string,
+  name: string,
+): Promise<boolean> {
+  if (!API_URL) {
+    throw new Error("Agents service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const query = new URLSearchParams({ name: name.trim() });
+
+  let res: Response;
+
+  try {
+    res = await fetch(
+      `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/agents/name-availability?${query.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
+    );
+  }
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (res.status === 400 || res.status === 422) {
+      throw new Error("Enter a valid agent name and try again.");
+    }
+
+    throw new Error(
+      "Unable to verify the agent name. Please try again in a moment.",
+    );
+  }
+
+  const parsed = agentNameAvailabilityResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected agent name availability response.");
+  }
+
+  return parsed.data.data.available;
 }
 
 interface AgentApiErrorPayload {

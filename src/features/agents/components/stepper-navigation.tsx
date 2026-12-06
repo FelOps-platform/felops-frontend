@@ -40,9 +40,9 @@ export function StepperNavigation({
             onNext();
           }}
           disabled={isSubmitting}
-          className="px-6 py-2.5 text-sm font-semibold bg-secondary-500 hover:bg-secondary-600 text-secondary-50 rounded-lg transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer"
+          className="px-6 py-2.5 text-sm font-semibold bg-secondary-500 hover:bg-secondary-600 text-secondary-50 rounded-lg transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-secondary-500"
         >
-          Continue
+          {isSubmitting ? "Checking..." : "Continue"}
         </button>
       ) : (
         <button
