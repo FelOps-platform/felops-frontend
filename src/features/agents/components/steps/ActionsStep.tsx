@@ -8,18 +8,34 @@ import { Switch } from "@/components/ui/switch";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import type { AgentFormData } from "../../schema";
 import { getWorkspaceActions } from "../../workspace-actions.mock";
-import type { WorkspaceAction } from "../../types";
 
 interface ActionsStepProps {
   workspaceId: string;
 }
 
 const INTEGRATION_AVATAR_STYLES: Record<string, string> = {
-  "CRM Core": "bg-secondary-500 text-secondary-50",
-  "Ledger Cloud": "bg-primary-500 text-secondary-950",
-  Slack: "bg-secondary-800 text-secondary-50",
+  Salesforce: "bg-secondary-600 text-white",
+  SF: "bg-secondary-600 text-white",
+
+  Slack: "bg-right-900  text-white",
+
+  SAP: "bg-primary-700 text-white",
+
+  Gmail: "bg-error-800 text-white",
+  GM: "bg-error-800 text-white",
+
+  Jira: "bg-secondary2-800 text-white",
+  JI: "bg-secondary2-800 text-white",
+
   GitHub: "bg-neutral-800 text-neutral-50",
+
+  "CRM Core": "bg-secondary-500 text-secondary-50",
+
+  "Ledger Cloud": "bg-primary-500 text-secondary-950",
+
   Linear: "bg-secondary2-500 text-secondary-950",
+
+  Default: "bg-neutral-600 text-white",
 };
 
 function getIntegrationInitial(name?: string) {
@@ -49,19 +65,36 @@ function getAvailabilityBadge(isAvailable: boolean) {
 
 export function ActionsStep({ workspaceId }: ActionsStepProps) {
   const workspacePath = getWorkspacePath(workspaceId);
-  const { watch, setValue } = useFormContext<AgentFormData>();
+  const { watch, getValues, setValue } = useFormContext<AgentFormData>();
   const selectedActionIds = watch("actionIds") || [];
+  const actions = watch("actions") || [];
 
-  const [actions, setActions] = useState<WorkspaceAction[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(
+    () => getValues("actions").length === 0,
+  );
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
+    let isMounted = true;
+
+    // Seed the form once with the workspace action catalog, then let the
+    // form state own the data (including requiresApproval).
+    if (getValues("actions").length > 0) return;
+
     getWorkspaceActions(workspaceId).then((data) => {
-      setActions(data);
-      setIsLoading(false);
+      // The form survives this step, so keep its catalog in sync even if the
+      // user navigates forward before the request settles.
+      setValue("actions", data, { shouldDirty: false });
+
+      if (isMounted) {
+        setIsLoading(false);
+      }
     });
-  }, [workspaceId]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [workspaceId, getValues, setValue]);
 
   const filteredActions = actions.filter((action) => {
     const query = searchQuery.toLowerCase();
@@ -118,12 +151,14 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
   };
 
   const handleToggleApproval = (actionId: string) => {
-    setActions((currentActions) =>
-      currentActions.map((action) =>
+    setValue(
+      "actions",
+      getValues("actions").map((action) =>
         action.id === actionId && action.isAvailable
           ? { ...action, requiresApproval: !action.requiresApproval }
           : action,
       ),
+      { shouldDirty: true },
     );
   };
 
@@ -232,7 +267,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
                     }`}
                   >
                     <label
-                      className={`flex flex-1 min-w-0 items-start gap-3.5 ${
+                      className={`flex flex-1 min-w-0 items-center gap-3.5 ${
                         action.isAvailable
                           ? "cursor-pointer"
                           : "cursor-not-allowed"
@@ -249,7 +284,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 flex w-5 h-5 shrink-0 rounded-lg items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
+                        className={`flex w-5 h-5 shrink-0 rounded-md items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
                           isSelected
                             ? "bg-secondary-500 text-secondary-50 shadow-xs"
                             : action.isAvailable
@@ -264,7 +299,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`flex w-9 h-9 rounded-full items-center justify-center text-sm font-bold shrink-0 shadow-xs ${getIntegrationAvatarStyle(action.integrationName)}`}
+                        className={`flex w-9 h-9 rounded-xl items-center justify-center text-sm font-bold shrink-0 shadow-xs ${getIntegrationAvatarStyle(action.integrationName)}`}
                       >
                         {getIntegrationInitial(action.integrationName)}
                       </span>

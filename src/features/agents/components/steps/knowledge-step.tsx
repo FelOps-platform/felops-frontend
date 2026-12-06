@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   formatKnowledgeErrorMessage,
-  type KnowledgeItem,
   type KnowledgeStatus,
   type KnowledgeType,
 } from "@/features/knowledge";
@@ -75,11 +74,13 @@ const TYPE_BADGES: Record<
 
 export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
   const workspacePath = getWorkspacePath(workspaceId);
-  const { watch, setValue } = useFormContext<AgentFormData>();
+  const { watch, getValues, setValue } = useFormContext<AgentFormData>();
   const selectedKnowledgeIds = watch("knowledgeIds") || [];
+  const items = watch("knowledge") || [];
 
-  const [items, setItems] = useState<KnowledgeItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(
+    () => getValues("knowledge").length === 0,
+  );
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -93,9 +94,9 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
 
       try {
         const data = await getWorkspaceKnowledge(workspaceId);
-        if (isMounted) {
-          setItems(data);
-        }
+        // The form survives this step, so keep its catalog in sync even if the
+        // user navigates forward before the request settles.
+        setValue("knowledge", data, { shouldDirty: false });
       } catch (err) {
         if (isMounted) {
           setError(
@@ -116,7 +117,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
     return () => {
       isMounted = false;
     };
-  }, [workspaceId, reloadKey]);
+  }, [workspaceId, reloadKey, setValue]);
 
   const filteredItems = items.filter((item) => {
     const query = searchQuery.toLowerCase();
@@ -138,7 +139,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
     readyItemIds.length > 0 &&
     readyItemIds.every((id) => selectedKnowledgeIds.includes(id));
 
-  const handleToggleItem = (item: KnowledgeItem) => {
+  const handleToggleItem = (item: AgentFormData["knowledge"][number]) => {
     if (item.status !== "Ready") return;
 
     const currentSet = new Set(selectedKnowledgeIds);
@@ -303,7 +304,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
                     }`}
                   >
                     <label
-                      className={`flex flex-1 min-w-0 items-start gap-3.5 ${
+                      className={`flex flex-1 min-w-0 items-center gap-3.5 ${
                         isReady ? "cursor-pointer" : "cursor-not-allowed"
                       }`}
                     >
@@ -318,7 +319,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`mt-0.5 flex w-5 h-5 shrink-0 rounded-lg items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
+                        className={`flex w-5 h-5 shrink-0 rounded-md items-center justify-center transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-secondary-500/40 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-neutral-50 ${
                           isSelected
                             ? "bg-secondary-500 text-secondary-50 shadow-xs"
                             : isReady
@@ -333,7 +334,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
 
                       <span
                         aria-hidden="true"
-                        className={`flex w-9 h-9 rounded-full items-center justify-center shrink-0 shadow-xs ${typeBadge.avatarClassName}`}
+                        className={`flex w-9 h-9 rounded-xl items-center justify-center shrink-0 shadow-xs ${typeBadge.avatarClassName}`}
                       >
                         <TypeIcon className="w-4 h-4" />
                       </span>

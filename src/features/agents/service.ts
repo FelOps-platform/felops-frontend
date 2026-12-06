@@ -1,7 +1,10 @@
 import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
-import { agentListResponseSchema } from "./schema";
+import {
+  agentListResponseSchema,
+  agentNameAvailabilityResponseSchema,
+} from "./schema";
 import type { CreateAgentInput, PaginatedAgents } from "./types";
 
 const API_URL = (
@@ -61,10 +64,72 @@ export async function getAgents(
   return parsed.data;
 }
 
+export async function checkAgentNameAvailability(
+  workspaceId: string,
+  name: string,
+): Promise<boolean> {
+  if (!API_URL) {
+    throw new Error("Agents service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const query = new URLSearchParams({ name: name.trim() });
+
+  let res: Response;
+
+  try {
+    res = await fetch(
+      `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/agents/name-availability?${query.toString()}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
+    );
+  }
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (res.status === 400 || res.status === 422) {
+      throw new Error("Enter a valid agent name and try again.");
+    }
+
+    throw new Error(
+      "Unable to verify the agent name. Please try again in a moment.",
+    );
+  }
+
+  const parsed = agentNameAvailabilityResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected agent name availability response.");
+  }
+
+  return parsed.data.data.available;
+}
+
+interface AgentApiErrorDetail {
+  field?: string;
+  code?: string;
+}
+
 interface AgentApiErrorPayload {
   error?: {
     code?: string;
-    details?: unknown[];
+    details?: AgentApiErrorDetail[];
   };
 }
 
@@ -73,13 +138,31 @@ function getCreateAgentErrorMessage(
   payload: AgentApiErrorPayload | null,
 ): string {
   const code = payload?.error?.code;
+  const details = payload?.error?.details ?? [];
+  const hasField = (fields: string[]) =>
+    details.some(
+      (detail) =>
+        detail.field && fields.includes(detail.field.split(".")[0] ?? ""),
+    );
+  const hasInvalidAssignment = details.some(
+    (detail) =>
+      detail.code === "invalid_action" || detail.code === "invalid_source",
+  );
 
   if (code === "DUPLICATE_NAME") {
     return "An agent with this name already exists in this workspace.";
   }
 
   if (code === "VALIDATION_ERROR") {
-    return "Some selected Actions or Knowledge sources are invalid. Please review your selections and try again.";
+    if (hasInvalidAssignment || hasField(["actions", "sourceIds"])) {
+      return "One or more selected Actions or Knowledge sources are invalid. Please review your selections and try again.";
+    }
+
+    if (hasField(["name", "instructions"])) {
+      return "Please check the Agent name and instructions and try again.";
+    }
+
+    return "Some Agent details are invalid. Please review the form and try again.";
   }
 
   if (code === "NOT_FOUND") {
@@ -137,7 +220,7 @@ export async function createAgent(
         body: JSON.stringify({
           name: input.name,
           instructions: input.instructions,
-          toolKeys: input.toolKeys,
+          actions: input.actions,
           sourceIds: input.sourceIds,
         }),
         cache: "no-store",
@@ -149,7 +232,7 @@ export async function createAgent(
     );
   }
 
-  if (res.status === 201) {
+  if (res.ok) {
     return;
   }
 

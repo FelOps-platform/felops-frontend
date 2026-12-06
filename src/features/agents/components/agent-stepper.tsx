@@ -7,7 +7,13 @@ import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { getWorkspacePath } from "@/features/workspaces/constants";
-import { STEPS, agentFormSchema, type AgentFormData } from "../schema";
+import { checkAgentNameAction } from "../actions";
+import {
+  AGENT_NAME_TAKEN_MESSAGE,
+  STEPS,
+  agentFormSchema,
+  type AgentFormData,
+} from "../schema";
 import { StepperProgress } from "./stepper-progress";
 import { StepperNavigation } from "./stepper-navigation";
 import { BasicInfoStep } from "./steps/BasicInfoStep";
@@ -22,6 +28,7 @@ export interface AgentStepperFormProps {
 export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
   const workspacePath = getWorkspacePath(workspaceId);
   const [currentStep, setCurrentStep] = useState(1);
+  const [isCheckingName, setIsCheckingName] = useState(false);
 
   const methods = useForm<AgentFormData>({
     resolver: zodResolver(agentFormSchema),
@@ -31,7 +38,9 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
       name: "",
       instructions: "",
       actionIds: [],
+      actions: [],
       knowledgeIds: [],
+      knowledge: [],
     },
   });
 
@@ -41,6 +50,35 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
     if (currentStepConfig?.fields && currentStepConfig.fields.length > 0) {
       const isValid = await methods.trigger(currentStepConfig.fields);
       if (!isValid) return;
+    }
+
+    if (currentStep === 1) {
+      const name = methods.getValues("name").trim();
+      setIsCheckingName(true);
+
+      try {
+        const result = await checkAgentNameAction(workspaceId, name);
+
+        if (!result.ok) {
+          methods.setError("name", {
+            type: "manual",
+            message: result.error,
+          });
+          return;
+        }
+
+        if (!result.available) {
+          methods.setError("name", {
+            type: "manual",
+            message: AGENT_NAME_TAKEN_MESSAGE,
+          });
+          return;
+        }
+
+        methods.clearErrors("name");
+      } finally {
+        setIsCheckingName(false);
+      }
     }
 
     if (currentStep < STEPS.length) {
@@ -69,7 +107,7 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
   const renderStepContent = () => {
     switch (currentStep) {
       case 1:
-        return <BasicInfoStep />;
+        return <BasicInfoStep workspaceId={workspaceId} />;
       case 2:
         return <ActionsStep workspaceId={workspaceId} />;
       case 3:
@@ -127,6 +165,7 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
                   totalSteps={STEPS.length}
                   onBack={handleBack}
                   onNext={handleNext}
+                  isSubmitting={isCheckingName}
                 />
               )}
             </form>

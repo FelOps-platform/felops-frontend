@@ -33,13 +33,22 @@ export interface PaginatedAgents {
   meta: PaginationMeta;
 }
 
+export interface CreateAgentActionInput {
+  toolKey: string;
+  requiresApproval: boolean;
+}
+
 export interface CreateAgentInput {
   name: string;
   instructions: string;
-  toolKeys: string[];
+  actions: CreateAgentActionInput[];
   sourceIds: number[];
 }
 
 export type AgentActionResult =
   | { ok: true }
+  | { ok: false; error: string };
+
+export type AgentNameAvailabilityResult =
+  | { ok: true; available: boolean }
   | { ok: false; error: string };

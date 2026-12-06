@@ -1,14 +1,48 @@
 "use client";
 
 import { useFormContext } from "react-hook-form";
-import type { AgentFormData } from "../../schema";
 
-export function BasicInfoStep() {
+import { checkAgentNameAction } from "../../actions";
+import {
+  AGENT_NAME_TAKEN_MESSAGE,
+  type AgentFormData,
+} from "../../schema";
+
+interface BasicInfoStepProps {
+  workspaceId: string;
+}
+
+export function BasicInfoStep({ workspaceId }: BasicInfoStepProps) {
   const {
     register,
     formState: { errors },
+    getValues,
+    setError,
     clearErrors,
   } = useFormContext<AgentFormData>();
+
+  const handleNameBlur = async () => {
+    const name = getValues("name").trim();
+
+    if (!name) return;
+
+    const result = await checkAgentNameAction(workspaceId, name);
+
+    if (!result.ok) {
+      setError("name", { type: "manual", message: result.error });
+      return;
+    }
+
+    if (!result.available) {
+      setError("name", {
+        type: "manual",
+        message: AGENT_NAME_TAKEN_MESSAGE,
+      });
+      return;
+    }
+
+    clearErrors("name");
+  };
 
   return (
     <div className="space-y-6">
@@ -38,6 +72,9 @@ export function BasicInfoStep() {
             {...register("name", {
               onChange: () => {
                 if (errors.name) clearErrors("name");
+              },
+              onBlur: () => {
+                void handleNameBlur();
               },
             })}
             className={`w-full px-4 py-2.5 text-sm rounded-xl transition-all placeholder:text-neutral-400 bg-neutral-50 border text-neutral-900 focus:outline-none focus:ring-2 ${

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useFormContext } from "react-hook-form";
 import {
@@ -16,13 +16,10 @@ import {
   Zap,
 } from "lucide-react";
 
-import type { KnowledgeItem, KnowledgeType } from "@/features/knowledge";
-import { getWorkspaceKnowledge } from "@/features/knowledge/service";
+import type { KnowledgeType } from "@/features/knowledge";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import { createAgentAction } from "../../actions";
 import type { AgentFormData } from "../../schema";
-import type { WorkspaceAction } from "../../types";
-import { getWorkspaceActions } from "../../workspace-actions.mock";
 
 interface ReviewStepProps {
   workspaceId: string;
@@ -75,15 +72,6 @@ function EditButton({
   );
 }
 
-function SectionSkeleton() {
-  return (
-    <div aria-hidden="true" className="space-y-2 animate-pulse">
-      <div className="h-14 rounded-xl bg-neutral-200/60" />
-      <div className="h-14 rounded-xl bg-neutral-200/60" />
-    </div>
-  );
-}
-
 function SectionHeader({
   icon,
   title,
@@ -117,55 +105,14 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
   const { watch, handleSubmit } = useFormContext<AgentFormData>();
   const values = watch();
 
-  const [actions, setActions] = useState<WorkspaceAction[]>([]);
-  const [knowledge, setKnowledge] = useState<KnowledgeItem[]>([]);
-  const [isLoadingDetails, setIsLoadingDetails] = useState(true);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadReviewDetails() {
-      setIsLoadingDetails(true);
-      setDetailsError(null);
-
-      try {
-        const [workspaceActions, workspaceKnowledge] = await Promise.all([
-          getWorkspaceActions(workspaceId),
-          getWorkspaceKnowledge(workspaceId),
-        ]);
-
-        if (isMounted) {
-          setActions(workspaceActions);
-          setKnowledge(workspaceKnowledge);
-        }
-      } catch {
-        if (isMounted) {
-          setDetailsError(
-            "We couldn't load the selected Action and Knowledge details.",
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingDetails(false);
-        }
-      }
-    }
-
-    loadReviewDetails();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [workspaceId]);
-
-  const selectedActions = actions.filter((action) =>
+  const selectedActions = values.actions.filter((action) =>
     values.actionIds.includes(action.id),
   );
 
-  const selectedKnowledge = knowledge.filter((item) =>
+  const selectedKnowledge = values.knowledge.filter((item) =>
     values.knowledgeIds.includes(item.id),
   );
 
@@ -187,13 +134,20 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
       sourceIds.push(parsed);
     }
 
+    const actions = data.actions
+      .filter((action) => data.actionIds.includes(action.id))
+      .map((action) => ({
+        toolKey: action.id,
+        requiresApproval: action.requiresApproval,
+      }));
+
     setIsSubmitting(true);
 
     try {
       const result = await createAgentAction(workspaceId, {
         name: data.name,
         instructions: data.instructions,
-        toolKeys: data.actionIds,
+        actions,
         sourceIds,
       });
 
@@ -230,19 +184,6 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
           Confirm the Agent configuration before creating it.
         </p>
       </div>
-
-      {detailsError && (
-        <div
-          role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-secondary2-200 bg-secondary2-50 p-3 text-xs text-secondary2-900"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <p className="leading-relaxed">
-            {detailsError} You can still create the Agent, or go back to review
-            your selections.
-          </p>
-        </div>
-      )}
 
       <div className="space-y-4">
         <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xs">
@@ -283,17 +224,17 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
           />
 
           <div className="p-5">
-            {isLoadingDetails ? (
-              <SectionSkeleton />
-            ) : detailsError ? (
-              <p className="text-sm text-neutral-500">
-                Action details are unavailable right now.
-              </p>
-            ) : selectedActions.length === 0 ? (
-              <p className="text-sm text-neutral-500">
-                No Actions selected. This Agent won&apos;t be able to use
-                workspace Actions.
-              </p>
+            {selectedActions.length === 0 ? (
+              values.actionIds.length > 0 ? (
+                <p className="text-sm text-neutral-500">
+                  Action details are unavailable right now.
+                </p>
+              ) : (
+                <p className="text-sm text-neutral-500">
+                  No Actions selected. This Agent won&apos;t be able to use
+                  workspace Actions.
+                </p>
+              )
             ) : (
               <ul className="space-y-2">
                 {selectedActions.map((action) => (
@@ -344,17 +285,17 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
           />
 
           <div className="p-5">
-            {isLoadingDetails ? (
-              <SectionSkeleton />
-            ) : detailsError ? (
-              <p className="text-sm text-neutral-500">
-                Knowledge source details are unavailable right now.
-              </p>
-            ) : selectedKnowledge.length === 0 ? (
-              <p className="text-sm text-neutral-500">
-                No Knowledge sources selected. This Agent won&apos;t have access
-                to workspace Knowledge.
-              </p>
+            {selectedKnowledge.length === 0 ? (
+              values.knowledgeIds.length > 0 ? (
+                <p className="text-sm text-neutral-500">
+                  Knowledge source details are unavailable right now.
+                </p>
+              ) : (
+                <p className="text-sm text-neutral-500">
+                  No Knowledge sources selected. This Agent won&apos;t have
+                  access to workspace Knowledge.
+                </p>
+              )
             ) : (
               <ul className="space-y-2">
                 {selectedKnowledge.map((item) => (
