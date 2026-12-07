@@ -1,14 +1,12 @@
 import { Suspense } from "react";
 import { AgentsView } from "@/features/agents/components";
 import { getAgents } from "@/features/agents/service";
-import type { AgentStatusFilter } from "@/features/agents/types";
 
 interface AgentsPageProps {
   params: Promise<{ workspaceId: string }>;
   searchParams: Promise<{
     page?: string | string[];
     q?: string | string[];
-    status?: string | string[];
   }>;
 }
 
@@ -28,18 +26,11 @@ function parseSearch(value?: string | string[]): string {
   return (getParam(value) ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
 }
 
-function parseStatus(value?: string | string[]): AgentStatusFilter {
-  const raw = getParam(value);
-
-  return raw === "configured" || raw === "draft" ? raw : "all";
-}
-
 async function AgentsContent({ params, searchParams }: AgentsPageProps) {
   const { workspaceId } = await params;
-  const { page, q, status } = await searchParams;
+  const { page, q } = await searchParams;
   const currentPage = parsePage(page);
   const search = parseSearch(q);
-  const statusFilter = parseStatus(status);
   const { data, meta } = await getAgents(workspaceId, currentPage, search);
 
   return (
@@ -48,7 +39,6 @@ async function AgentsContent({ params, searchParams }: AgentsPageProps) {
       agents={data}
       meta={meta}
       search={search}
-      status={statusFilter}
     />
   );
 }
