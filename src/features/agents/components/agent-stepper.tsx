@@ -6,6 +6,7 @@ import { ChevronLeft } from "lucide-react";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
+import { StepperProgress } from "@/components/common/stepper-progress";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import { checkAgentNameAction } from "../actions";
 import {
@@ -14,10 +15,9 @@ import {
   agentFormSchema,
   type AgentFormData,
 } from "../schema";
-import { StepperProgress } from "./stepper-progress";
 import { StepperNavigation } from "./stepper-navigation";
-import { BasicInfoStep } from "./steps/BasicInfoStep";
-import { ActionsStep } from "./steps/ActionsStep";
+import { BasicInfoStep } from "./steps/basic-info-step";
+import { ActionsStep } from "./steps/actions-step";
 import { KnowledgeStep } from "./steps/knowledge-step";
 import { ReviewStep } from "./steps/review-step";
 
@@ -150,6 +150,8 @@ export function AgentStepperForm({ workspaceId }: AgentStepperFormProps) {
             steps={STEPS}
             currentStep={currentStep}
             onStepClick={handleStepClick}
+            orientation="vertical"
+            ariaLabel="Agent Creation Progress"
           />
         </div>
 

@@ -9,15 +9,14 @@ export function AgentsTable({
   workspaceId: string;
 }) {
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-neutral-100 bg-neutral-100">
-      <div className="hidden grid-cols-[minmax(0,2.5fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-4 border-b border-secondary-50 bg-secondary-50/[0.02] px-4 py-3 text-[13px] font-semibold uppercase tracking-wider text-neutral-700 md:grid">
+    <div className="w-full overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50">
+      <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] gap-4 border-b border-neutral-200 bg-secondary-50 px-4 py-3.5 text-sm font-medium text-neutral-700 md:grid">
         <span>Agent</span>
         <span>Assigned Actions</span>
-        <span>Configuration</span>
-        <span aria-hidden="true" />
+        <span className="w-4" aria-hidden="true" />
       </div>
 
-      <div className="divide-y divide-secondary-50/[0.06]">
+      <div className="divide-y divide-neutral-200">
         {agents.map((agent) => (
           <AgentRow key={agent.id} workspaceId={workspaceId} agent={agent} />
         ))}
