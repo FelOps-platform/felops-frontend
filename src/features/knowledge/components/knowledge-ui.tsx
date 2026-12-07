@@ -14,12 +14,12 @@ export function getTypeIcon(type: KnowledgeType | string) {
   const normalized = (type || "").toUpperCase().trim();
   switch (normalized) {
     case "PDF":
-      return <FileText className="w-4 h-4 text-secondary-50" />;
+      return <FileText className="w-4 h-4 text-secondary-500" />;
     case "URL":
     case "WEBSITE":
-      return <Globe className="w-4 h-4 text-secondary-50" />;
+      return <Globe className="w-4 h-4 text-secondary-500" />;
     default:
-      return <FileCode className="w-4 h-4 text-secondary-50" />;
+      return <FileCode className="w-4 h-4 text-secondary-500" />;
   }
 }
 

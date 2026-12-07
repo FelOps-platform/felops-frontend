@@ -134,7 +134,7 @@ export function StepperProgress({
                 }}
                 disabled={!isClickable}
                 aria-current={isCurrent ? "step" : undefined}
-                className={`w-7 h-7 rounded-full flex items-center justify-center font-medium text-xs shrink-0 transition-all select-none ${
+                className={`w-7 h-7 rounded-full flex items-center justify-center font-semibold text-xs shrink-0 transition-all select-none ${
                   isClickable
                     ? "cursor-pointer active:scale-[0.98]"
                     : "cursor-default"
@@ -142,8 +142,8 @@ export function StepperProgress({
                   isCompleted
                     ? "bg-right-600 text-secondary-950 shadow-xs"
                     : isCurrent
-                      ? "bg-secondary-500 text-secondary-50 shadow-md shadow-secondary-500/25 ring-2 ring-secondary-500/30"
-                      : "bg-neutral-900/60 border border-neutral-700 text-neutral-400"
+                      ? "bg-secondary-600 text-secondary-50 shadow-md shadow-secondary-500/25 ring-4 ring-secondary-500/20"
+                      : "bg-neutral-900 border border-neutral-700 text-neutral-400"
                 }`}
               >
                 {isCompleted ? (
@@ -156,8 +156,8 @@ export function StepperProgress({
               {idx < normalizedSteps.length - 1 && (
                 <div
                   aria-hidden="true"
-                  className={`h-[1.5px] flex-1 mx-2 sm:mx-3 transition-colors ${
-                    currentStep > step.id ? "bg-right-600" : "bg-neutral-800"
+                  className={`h-[2px] flex-1 mx-2 sm:mx-3 transition-colors ${
+                    currentStep > step.id ? "bg-right-500" : "bg-neutral-800"
                   }`}
                 />
               )}

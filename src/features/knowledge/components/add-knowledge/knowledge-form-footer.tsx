@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { getWorkspacePath } from "@/features/workspaces/constants";
-import { Button } from "@/components/ui/button";
 
 interface KnowledgeFormFooterProps {
   workspaceId: string;
@@ -38,32 +37,29 @@ export function KnowledgeFormFooter({
           Cancel
         </Link>
       ) : (
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          surface="light"
           onClick={onBack}
           disabled={isSubmitting}
+          className="px-4 py-2 text-sm font-semibold text-neutral-900 hover:text-neutral-700 bg-transparent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Back
-        </Button>
+        </button>
       )}
 
       {/* Continue on steps 1-2, or Finish on last step */}
-      <Button
+      <button
         type="button"
-        variant="primary"
-        surface="light"
         onClick={onNext}
         disabled={isNextDisabled || isSubmitting}
-        isLoading={isSubmitting}
+        className="px-6 py-2.5 text-sm font-semibold bg-secondary-500 hover:bg-secondary-600 text-secondary-50 rounded-lg transition-all shadow-sm hover:shadow-md active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-secondary-500"
       >
         {isLastStep
           ? isSubmitting
             ? "Adding Source..."
             : "Finish"
           : "Continue"}
-      </Button>
+      </button>
     </div>
   );
 }

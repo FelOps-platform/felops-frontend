@@ -6,9 +6,10 @@ import {
   MoreHorizontal,
   Trash2,
   Shield,
-  Search,
+  SearchX,
 } from "lucide-react";
 import type { KnowledgeItem } from "../types";
+import { EmptyState } from "@/components/common/empty-state";
 import { useKnowledgeFilters } from "../hooks/use-knowledge-filters";
 import { KnowledgeToolbar } from "./knowledge-toolbar";
 import {
@@ -149,49 +150,42 @@ export function KnowledgeTable({
       />
 
       {/* Table Container */}
-      <div className="rounded-2xl relative overflow-hidden border border-neutral-200">
+      <div className="rounded-2xl relative overflow-hidden border border-neutral-200 bg-neutral-50">
         <div className="overflow-x-auto">
           <table className="w-full text-left min-w-[600px]">
-            <thead className="bg-secondary-50">
-              <tr className="text-neutral-700">
-                <th scope="col" className="px-5 py-3.5">
+            <thead className="border-b border-neutral-200 bg-secondary-50">
+              <tr className="text-sm font-medium text-neutral-700">
+                <th scope="col" className="px-4 py-3.5">
                   Source name
                 </th>
-                <th scope="col" className="px-5 py-3.5">
+                <th scope="col" className="px-4 py-3.5">
                   Type
                 </th>
-                <th scope="col" className="px-5 py-3.5">
+                <th scope="col" className="px-4 py-3.5">
                   Availability
                 </th>
-                <th scope="col" className="px-5 py-3.5">
+                <th scope="col" className="px-4 py-3.5">
                   Created At
                 </th>
-                <th scope="col" className="px-5 py-3.5 text-end">
+                <th scope="col" className="px-4 py-3.5 text-end">
                   <span>Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-200 text-xs sm:text-sm bg-neutral-50">
+            <tbody className="divide-y divide-neutral-200 text-sm">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="py-12 text-center text-neutral-500 text-xs sm:text-sm"
-                  >
-                    <Search className="w-8 h-8 mx-auto mb-2 text-secondary-950" />
-                    <p className="font-semibold text-secondary-950 text-base">
-                      No knowledge sources found
-                    </p>
-                    <p className="text-xs text-secondary-500 mt-1">
-                      No sources match your search or selected category.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={clearFilters}
-                      className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-secondary-500 text-xs font-semibold text-secondary-50 transition-colors cursor-pointer shadow-2xs hover:bg-secondary-600"
-                    >
-                      Reset filters
-                    </button>
+                  <td colSpan={5} className="p-0">
+                    <EmptyState
+                      variant="inline"
+                      icon={<SearchX className="h-7 w-7" aria-hidden="true" />}
+                      title="No knowledge sources found"
+                      description="No sources match your search or selected category."
+                      primaryAction={{
+                        label: "Reset filters",
+                        onClick: clearFilters,
+                      }}
+                    />
                   </td>
                 </tr>
               ) : (
@@ -232,15 +226,16 @@ export function KnowledgeTable({
                       aria-label={
                         hasValidLink ? `Open source: ${item.name}` : undefined
                       }
-                      className={`text-secondary-950 transition-colors ${hasValidLink
-                          ? "hover:bg-neutral-200/50 cursor-pointer focus:outline-none focus:bg-neutral-200/60"
-                          : "hover:bg-neutral-100/60"
-                        }`}
+                      className={`text-secondary-950 transition-colors hover:bg-neutral-200/50 ${
+                        hasValidLink
+                          ? "cursor-pointer focus:outline-none focus:bg-neutral-200/60"
+                          : "focus:outline-none"
+                      }`}
                     >
                       {/* Name with icon & source label / semantic link */}
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-4">
                         <div className="flex items-center gap-3">
-                          <span className="shrink-0 p-2.5 rounded-xl bg-secondary-950 text-secondary-50 flex items-center justify-center shadow-2xs">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary-500/20 bg-secondary-500/10 text-secondary-500">
                             {getTypeIcon(item.type)}
                           </span>
                           <div className="flex flex-col min-w-0">
@@ -251,14 +246,14 @@ export function KnowledgeTable({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={(e) => e.stopPropagation()}
-                                  className="font-medium text-secondary-950 hover:text-secondary-700 hover:underline underline-offset-2 truncate max-w-xs transition-colors flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-secondary-500 rounded"
+                                  className="font-semibold text-secondary-950 hover:text-secondary-700 hover:underline underline-offset-2 truncate max-w-xs transition-colors flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-secondary-500 rounded"
                                   title={`Open source: ${item.source}`}
                                 >
                                   <span>{item.name}</span>
                                 </a>
                               ) : (
                                 <span
-                                  className="font-medium text-secondary-950 truncate max-w-xs"
+                                  className="font-semibold text-secondary-950 truncate max-w-xs"
                                   title={item.source}
                                 >
                                   {item.name}
@@ -273,14 +268,14 @@ export function KnowledgeTable({
                       </td>
 
                       {/* Type Badge */}
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-4">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-neutral-200 text-neutral-800 border border-neutral-300">
                           {item.type}
                         </span>
                       </td>
 
                       {/* Availability Badge */}
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-4">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -295,12 +290,12 @@ export function KnowledgeTable({
                       </td>
 
                       {/* Created At */}
-                      <td className="px-5 py-4 text-neutral-600">
+                      <td className="px-4 py-4 text-neutral-600">
                         {formatDate(item.createdAt)}
                       </td>
 
                       {/* Actions Button */}
-                      <td className="px-5 py-4 text-end relative">
+                      <td className="px-4 py-4 text-end relative">
                         <button
                           ref={(el) => {
                             if (el) triggerRefs.current.set(item.id, el);

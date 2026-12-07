@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { useFormContext } from "react-hook-form";
 import { Bot, Check, Plug, Search, TriangleAlert } from "lucide-react";
+import { EmptyState, Skeleton } from "@/components/common";
 import { Switch } from "@/components/ui/switch";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import type { AgentFormData } from "../../schema";
@@ -175,32 +175,21 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
       </div>
 
       {isLoading ? (
-        <div className="space-y-3 animate-pulse">
-          <div className="h-10 bg-neutral-200/80 rounded-xl w-full max-w-md" />
-          <div className="h-24 bg-neutral-200/60 rounded-2xl w-full" />
-          <div className="h-24 bg-neutral-200/60 rounded-2xl w-full" />
+        <div className="space-y-3">
+          <Skeleton className="h-10 w-full max-w-md" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
         </div>
       ) : actions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-8 sm:p-14 text-center rounded-2xl border border-neutral-300 bg-neutral-50/60 shadow-2xs">
-          <div className="w-14 h-14 rounded-2xl bg-secondary-950 border border-neutral-950 flex items-center justify-center text-neutral-50 mb-4 shadow-xs">
-            <Bot className="w-8 h-8" stroke="currentColor" strokeWidth={3} />
-          </div>
-
-          <h3 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight">
-            No Workspace Actions available
-          </h3>
-          <p className="text-sm text-neutral-600 mt-1.5 max-w-sm leading-relaxed w-80">
-            Connect and configure Actions at the Workspace level before
-            assigning them to an Agent.
-          </p>
-
-          <Link
-            href={`${workspacePath}/integrations`}
-            className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg bg-secondary-500 hover:bg-secondary-600 text-secondary-50 transition-all shadow-xs hover:shadow-sm active:scale-[0.99]"
-          >
-            <span>Open Integration & Actions</span>
-          </Link>
-        </div>
+        <EmptyState
+          icon={<Bot className="h-7 w-7" aria-hidden="true" />}
+          title="No Workspace Actions available"
+          description="Connect and configure Actions at the Workspace level before assigning them to an Agent."
+          primaryAction={{
+            label: "Open Integration & Actions",
+            href: `${workspacePath}/integrations`,
+          }}
+        />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">

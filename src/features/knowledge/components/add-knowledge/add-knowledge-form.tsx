@@ -448,7 +448,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
         )}
 
         {/* Form Card Container: Design system token bg-neutral-50 */}
-        <div className="bg-neutral-50 rounded-2xl p-6 sm:p-8 shadow-xs border border-neutral-200">
+        <div className="bg-neutral-50 rounded-2xl p-6 sm:p-8 border border-neutral-200">
           {/* STEP 1: Choose Source Type */}
           {currentStep === 1 && (
             <div className="space-y-6">

@@ -26,23 +26,27 @@ export function KnowledgeToolbar({
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
       {/* Search Input Filter */}
-      <div className="relative flex-1 max-w-sm">
-        <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      <div className="relative w-full flex-1 sm:max-w-sm">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+          aria-hidden="true"
+        />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search sources by name or type..."
-          className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm text-secondary-950 bg-secondary-50 border border-neutral-300 rounded-xl placeholder:text-neutral-400 focus:outline-none focus:border-secondary-500 focus:ring-2 focus:ring-secondary-500/20 transition-all shadow-2xs"
+          aria-label="Search knowledge sources by name or type"
+          className="h-10 w-full rounded-xl border border-secondary-50/10 bg-neutral-900/50 pl-10 pr-10 text-xs text-secondary-50 placeholder:text-neutral-500 transition-colors focus:border-secondary-500/60 focus:outline-none focus:ring-2 focus:ring-secondary-500/20 sm:text-sm"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => onSearchChange("")}
             aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-secondary-950 p-0.5 rounded cursor-pointer"
+            className="absolute right-2.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-secondary-50/10 hover:text-secondary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500/60"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -52,10 +56,12 @@ export function KnowledgeToolbar({
         <button
           type="button"
           onClick={onToggleCategoryMenu}
-          className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-2 rounded-xl border border-neutral-300 bg-secondary-50 hover:bg-secondary-100 text-secondary-950 text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-secondary-500/20"
+          aria-haspopup="menu"
+          aria-expanded={isCategoryMenuOpen}
+          className="inline-flex h-10 w-full items-center justify-between gap-2.5 rounded-xl border border-secondary-50/10 bg-neutral-900/50 px-3.5 text-xs font-semibold text-secondary-50 shadow-2xs transition-colors hover:border-secondary-50/25 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500/60 sm:w-auto sm:justify-start sm:text-sm"
         >
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-secondary-700" />
+            <Filter className="h-4 w-4 text-neutral-500" aria-hidden="true" />
             <span>
               {selectedCategory === "all"
                 ? "Filter by category"
@@ -63,7 +69,8 @@ export function KnowledgeToolbar({
             </span>
           </div>
           <ChevronDown
-            className={`w-3.5 h-3.5 text-neutral-500 transition-transform ${
+            aria-hidden="true"
+            className={`h-3.5 w-3.5 text-neutral-500 transition-transform ${
               isCategoryMenuOpen ? "rotate-180" : ""
             }`}
           />
@@ -73,22 +80,29 @@ export function KnowledgeToolbar({
         {isCategoryMenuOpen && (
           <>
             <div className="fixed inset-0 z-30" onClick={onCloseCategoryMenu} />
-            <div className="absolute right-0 mt-1.5 z-40 w-48 rounded-xl bg-secondary-50 border border-neutral-300 p-1.5 shadow-xl text-xs sm:text-sm animate-in fade-in zoom-in-95 duration-100">
+            <div
+              role="menu"
+              className="absolute right-0 z-40 mt-1.5 w-48 rounded-xl border border-secondary-50/10 bg-neutral-900 p-1.5 text-xs shadow-xl animate-in fade-in zoom-in-95 duration-100 sm:text-sm"
+            >
               <button
                 type="button"
+                role="menuitem"
                 onClick={() => {
                   onCategorySelect("all");
                   onCloseCategoryMenu();
                 }}
-                className={`w-full text-left px-3 py-2 rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
                   selectedCategory === "all"
-                    ? "bg-secondary-100 font-bold text-secondary-950"
-                    : "text-secondary-950 hover:bg-secondary-100/60"
+                    ? "bg-secondary-500/15 font-bold text-secondary-50"
+                    : "text-secondary-100 hover:bg-secondary-50/10"
                 }`}
               >
                 <span>All Categories</span>
                 {selectedCategory === "all" && (
-                  <Check className="w-3.5 h-3.5 text-secondary-700" />
+                  <Check
+                    className="h-3.5 w-3.5 text-secondary-400"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
 
@@ -96,19 +110,23 @@ export function KnowledgeToolbar({
                 <button
                   key={cat}
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     onCategorySelect(cat);
                     onCloseCategoryMenu();
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
                     selectedCategory.toLowerCase() === cat.toLowerCase()
-                      ? "bg-secondary-100 font-bold text-secondary-950"
-                      : "text-secondary-950 hover:bg-secondary-100/60"
+                      ? "bg-secondary-500/15 font-bold text-secondary-50"
+                      : "text-secondary-100 hover:bg-secondary-50/10"
                   }`}
                 >
                   <span>{cat}</span>
                   {selectedCategory.toLowerCase() === cat.toLowerCase() && (
-                    <Check className="w-3.5 h-3.5 text-secondary-700" />
+                    <Check
+                      className="h-3.5 w-3.5 text-secondary-400"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               ))}

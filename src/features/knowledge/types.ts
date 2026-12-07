@@ -1,5 +1,3 @@
-import { ApiError } from '@/lib/api/errors';
-
 export type KnowledgeStatus = 'Ready' | 'Processing' | 'Failed';
 
 export type KnowledgeType = 'PDF' | 'DOCX' | 'TXT' | 'URL';
@@ -79,7 +77,9 @@ export interface KnowledgeApiErrorDetails {
   [key: string]: unknown;
 }
 
-export class KnowledgeApiError extends ApiError<KnowledgeErrorCode> {
+export class KnowledgeApiError extends Error {
+  readonly code: KnowledgeErrorCode;
+  readonly status: number;
   readonly details?: KnowledgeApiErrorDetails;
 
   constructor(
@@ -89,8 +89,10 @@ export class KnowledgeApiError extends ApiError<KnowledgeErrorCode> {
     details?: KnowledgeApiErrorDetails,
     cause?: unknown
   ) {
-    super(message, code, status, cause);
+    super(message, cause !== undefined ? { cause } : undefined);
     this.name = 'KnowledgeApiError';
+    this.code = code;
+    this.status = status;
     this.details = details;
     Object.setPrototypeOf(this, KnowledgeApiError.prototype);
   }

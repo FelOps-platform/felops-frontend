@@ -5,14 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Plus,
-  RotateCw,
   AlertCircle,
   Database,
   CheckCircle2,
   X,
 } from "lucide-react";
 import { getWorkspacePath } from "@/features/workspaces/constants";
-import { Button } from "@/components/ui/button";
+import {
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+} from "@/components/common";
 import {
   getWorkspaceKnowledge,
   deleteWorkspaceKnowledge,
@@ -214,7 +217,7 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-secondary-50/10">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-secondary-50">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-secondary-50">
             Knowledge
           </h1>
           <p className="text-xs sm:text-sm text-secondary-100 mt-1 max-w-xl">
@@ -226,89 +229,42 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
         {/* Add Knowledge Source Button */}
         <Link
           href={`${workspacePath}/knowledge/new`}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-500 hover:bg-secondary-600 text-secondary-50 font-semibold text-xs sm:text-sm transition-all shadow-md active:scale-[0.99] cursor-pointer self-start sm:self-auto shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-500 hover:bg-secondary-600 text-secondary-50 font-semibold text-xs sm:text-sm transition-all shadow-md active:scale-[0.99] cursor-pointer self-start sm:self-auto shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" aria-hidden="true" />
           <span>Add Knowledge Source</span>
         </Link>
       </div>
 
       {/* STATE 1: LOADING SKELETON */}
-      {isLoading && (
-        <div
-          aria-label="Loading knowledge sources"
-          className="space-y-4 animate-pulse"
-        >
-          {/* Toolbar skeleton */}
-          <div className="flex justify-between items-center gap-4">
-            <div className="h-10 bg-neutral-200 rounded-xl w-64 border border-neutral-50" />
-            <div className="h-10 bg-neutral-200 rounded-xl w-36 border border-neutral-50" />
-          </div>
-
-          {/* Table container skeleton */}
-          <div className="rounded-2xl border border-neutral-200 bg-neutral-200 p-4 space-y-3">
-            <div className="h-10 bg-neutral-50 rounded-xl w-full" />
-            <div className="h-14 bg-neutral-50 rounded-xl w-full" />
-            <div className="h-14 bg-neutral-50 rounded-xl w-full" />
-            <div className="h-14 bg-neutral-50 rounded-xl w-full" />
-          </div>
-        </div>
-      )}
+      {isLoading ? <TableSkeleton showFilter /> : null}
 
       {/* STATE 2: ERROR STATE WITH WORKING RETRY */}
-      {!isLoading && isError && (
-        <div
-          role="alert"
-          className="flex flex-col items-center justify-center p-10 sm:p-14 text-center bg-neutral-50 rounded-2xl border border-wrong-300 shadow-sm"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-wrong-100 flex items-center justify-center text-wrong-600 mb-3 shadow-2xs">
-            <AlertCircle className="w-6 h-6" />
-          </div>
-          <h3 className="text-lg font-bold text-neutral-900">
-            Failed to Load Knowledge Sources
-          </h3>
-          <p className="text-xs sm:text-sm text-neutral-600 mt-1 max-w-md">
-            {errorMessage ||
-              "An unexpected error occurred while fetching your workspace knowledge sources. Please retry."}
-          </p>
-
-          <Button
-            variant="primary"
-            surface="light"
-            onClick={() => loadData(true)}
-            className="mt-5"
-          >
-            <RotateCw className="w-4 h-4 mr-2" />
-            <span>Retry Connection</span>
-          </Button>
-        </div>
-      )}
+      {!isLoading && isError ? (
+        <ErrorState
+          title="Failed to Load Knowledge Sources"
+          description={
+            errorMessage ||
+            "An unexpected error occurred while fetching your workspace knowledge sources. Please retry."
+          }
+          retryLabel="Retry Connection"
+          onRetry={() => loadData(true)}
+        />
+      ) : null}
 
       {/* STATE 3: EMPTY STATE (0 items in workspace) */}
-      {!isLoading && !isError && items.length === 0 && (
-        <div className="flex flex-col items-center justify-center p-12 text-center bg-neutral-50 rounded-2xl border border-neutral-200 shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-secondary-500 mb-4 shadow-xs">
-            <Database className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-neutral-900">
-            No Knowledge Sources Found
-          </h3>
-          <p className="text-xs sm:text-sm text-neutral-600 mt-1 max-w-sm">
-            You haven&apos;t added any knowledge documents or URLs to this
-            workspace yet. Add your first source to train Agents.
-          </p>
-
-          <Button
-            variant="primary"
-            surface="light"
-            onClick={() => router.push(`${workspacePath}/knowledge/new`)}
-            className="mt-6"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            <span>Add Knowledge Source</span>
-          </Button>
-        </div>
-      )}
+      {!isLoading && !isError && items.length === 0 ? (
+        <EmptyState
+          icon={<Database className="h-7 w-7" aria-hidden="true" />}
+          title="No Knowledge Sources Found"
+          description="You haven't added any knowledge documents or URLs to this workspace yet. Add your first source to train Agents."
+          primaryAction={{
+            label: "Add Knowledge Source",
+            onClick: () => router.push(`${workspacePath}/knowledge/new`),
+            icon: <Plus className="h-4 w-4" aria-hidden="true" />,
+          }}
+        />
+      ) : null}
 
       {/* STATE 4: SUCCESS STATE (Toolbar & Table) */}
       {!isLoading && !isError && items.length > 0 && (

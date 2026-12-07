@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { getWorkspacePath } from "@/features/workspaces/constants";
+import { EmptyState } from "@/components/common/empty-state";
 import type { Agent, PaginationMeta } from "../types";
 import { AgentsEmptyState } from "./agents-empty-state";
 import { AgentsErrorState } from "./agents-error-state";
@@ -182,24 +183,15 @@ export function AgentsView({
       ) : null}
 
       {!errorMessage && showFilteredEmptyState ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-14 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-neutral-200 bg-neutral-100 text-secondary-500">
-            <SearchX className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <h2 className="mt-4 text-sm font-semibold text-neutral-900">
-            No Agents found
-          </h2>
-          <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-neutral-600">
-            No Agents match your current search.
-          </p>
-          <button
-            type="button"
-            onClick={clearSearch}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500/60"
-          >
-            Clear search
-          </button>
-        </div>
+        <EmptyState
+          icon={<SearchX className="h-7 w-7" aria-hidden="true" />}
+          title="No Agents found"
+          description="No Agents match your current search."
+          primaryAction={{
+            label: "Clear search",
+            onClick: clearSearch,
+          }}
+        />
       ) : null}
 
       {!errorMessage && agents.length > 0 ? (
