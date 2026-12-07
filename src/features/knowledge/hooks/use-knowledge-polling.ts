@@ -20,7 +20,9 @@ export function useKnowledgePolling({
     onPollRef.current = onPoll;
   }, [onPoll]);
 
-  const hasProcessing = items.some((item) => item.status === "Processing");
+  const hasProcessing = items.some(
+    (item) => item.availability === "processing",
+  );
 
   useEffect(() => {
     if (!hasProcessing) return;

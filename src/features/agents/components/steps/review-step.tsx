@@ -27,30 +27,11 @@ interface ReviewStepProps {
 }
 
 const TYPE_LABELS: Record<KnowledgeType, string> = {
-  PDF: "Document",
-  DOCX: "Document",
-  TXT: "Document",
-  URL: "URL",
+  pdf: "Document",
+  docx: "Document",
+  txt: "Document",
+  url: "URL",
 };
-
-const INT4_MAX = 2_147_483_647;
-
-function parseSourceId(id: string): number | null {
-  const numeric = Number(id);
-  if (Number.isInteger(numeric) && numeric > 0 && numeric <= INT4_MAX) {
-    return numeric;
-  }
-
-  // The Knowledge domain exposes string IDs while the Agent API expects
-  // positive integer source IDs. Mock sources use a numeric suffix.
-  const suffix = id.match(/(\d+)$/)?.[1];
-  if (!suffix) return null;
-
-  const value = Number(suffix);
-  return Number.isInteger(value) && value > 0 && value <= INT4_MAX
-    ? value
-    : null;
-}
 
 function EditButton({
   label,
@@ -119,20 +100,7 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
   const onSubmit = async (data: AgentFormData) => {
     setSubmitError(null);
 
-    const sourceIds: number[] = [];
-
-    for (const id of data.knowledgeIds) {
-      const parsed = parseSourceId(id);
-
-      if (parsed === null) {
-        setSubmitError(
-          "One or more selected Knowledge sources are invalid. Please go back to Configure Knowledge and reselect them.",
-        );
-        return;
-      }
-
-      sourceIds.push(parsed);
-    }
+    const sourceIds = [...data.knowledgeIds];
 
     const actions = data.actions
       .filter((action) => data.actionIds.includes(action.id))
@@ -305,7 +273,7 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary-500 text-secondary-50">
-                        {item.type === "URL" ? (
+                        {item.type === "url" ? (
                           <Globe className="h-4 w-4" />
                         ) : (
                           <FileText className="h-4 w-4" />
@@ -316,7 +284,7 @@ export function ReviewStep({ workspaceId, goToStep }: ReviewStepProps) {
                           {item.name}
                         </p>
                         <p className="truncate text-xs text-neutral-500">
-                          {item.source}
+                          {item.description || item.type.toUpperCase()}
                         </p>
                       </div>
                     </div>

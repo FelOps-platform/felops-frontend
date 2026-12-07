@@ -1,19 +1,14 @@
 "use client";
 
-import React from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  Bot,
   Clock,
   RotateCw,
   Trash2,
-  Bot,
 } from "lucide-react";
-import type {
-  KnowledgeItem,
-  KnowledgeModalType,
-  AssignedAgent,
-} from "../types";
+import type { KnowledgeItem } from "../types";
 import { formatKnowledgeErrorMessage } from "../mappers";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -22,11 +17,9 @@ export interface KnowledgeActionModalProps {
   isOpen: boolean;
   onClose: () => void;
   mode?: "availability" | "remove";
-  type?: KnowledgeModalType;
   item?: KnowledgeItem | null;
-  assignedAgents?: Array<string | AssignedAgent>;
-  onRemoveSource?: (id?: string) => void | Promise<void>;
-  onRetryProcessing?: (id?: string) => void | Promise<void>;
+  onRemoveSource?: (id?: number) => void | Promise<void>;
+  onRetryProcessing?: (id?: number) => void | Promise<void>;
   isRemoving?: boolean;
   isRetrying?: boolean;
 }
@@ -35,9 +28,7 @@ export function KnowledgeActionModal({
   isOpen,
   onClose,
   mode,
-  type,
   item,
-  assignedAgents: propAssignedAgents,
   onRemoveSource,
   onRetryProcessing,
   isRemoving = false,
@@ -45,23 +36,15 @@ export function KnowledgeActionModal({
 }: KnowledgeActionModalProps) {
   if (!isOpen) return null;
 
-  const isRemove = mode === "remove" || type === "remove_confirm";
+  const isRemove = mode === "remove";
   const title = isRemove ? "Remove knowledge source?" : "Source Availability";
 
-  const effectiveAgents: AssignedAgent[] =
-    item?.assignedAgents && item.assignedAgents.length > 0
-      ? item.assignedAgents
-      : (propAssignedAgents || []).map((a, i) =>
-        typeof a === "string" ? { id: `agent_${i}`, name: a } : a,
-      );
-
-  const status = item?.status
-    ? item.status.toLowerCase()
-    : type === "unavailable"
-      ? "failed"
-      : type === "processing"
-        ? "processing"
-        : "ready";
+  const availability = item?.availability ?? "ready";
+  const assignedAgents = item?.assignedAgents ?? [];
+  const assignedAgentsCount = Math.max(
+    item?.assignedAgentsCount ?? 0,
+    assignedAgents.length,
+  );
 
   const handleRemove = () => {
     onRemoveSource?.(item?.id);
@@ -98,24 +81,26 @@ export function KnowledgeActionModal({
               </div>
             </div>
 
-            {effectiveAgents.length > 0 && (
+            {assignedAgentsCount > 0 && (
               <div className="p-3.5 rounded-2xl bg-neutral-100 border border-neutral-300">
                 <p className="text-xs font-semibold text-neutral-900 mb-2 flex items-center gap-1.5">
                   <Bot className="w-4 h-4 text-secondary-600" />
                   <span>
-                    {effectiveAgents.length} assigned Agent(s) will lose access:
+                    {assignedAgentsCount} assigned Agent(s) will lose access:
                   </span>
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {effectiveAgents.map((agent) => (
-                    <span
-                      key={agent.id}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-neutral-200 text-neutral-900 border border-neutral-300"
-                    >
-                      {agent.name}
-                    </span>
-                  ))}
-                </div>
+                {assignedAgents.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {assignedAgents.map((agent) => (
+                      <span
+                        key={agent.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-neutral-200 text-neutral-900 border border-neutral-300"
+                      >
+                        {agent.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -124,7 +109,7 @@ export function KnowledgeActionModal({
         {/* Modal Body: Availability mode */}
         {!isRemove && (
           <div className="space-y-4">
-            {status === "failed" && (
+            {availability === "failed" && (
               <div className="flex items-start gap-3 p-4 rounded-2xl bg-wrong-50 border border-wrong-200 text-wrong-950">
                 <AlertCircle className="w-5 h-5 text-wrong-600 shrink-0 mt-0.5" />
                 <div className="text-xs sm:text-sm leading-relaxed">
@@ -138,7 +123,7 @@ export function KnowledgeActionModal({
               </div>
             )}
 
-            {status === "processing" && (
+            {availability === "processing" && (
               <div className="flex items-start gap-3 p-4 rounded-2xl bg-secondary2-50 border border-secondary2-200 text-secondary2-950">
                 <Clock className="w-5 h-5 text-secondary2-600 shrink-0 mt-0.5 animate-pulse" />
                 <div className="text-xs sm:text-sm leading-relaxed">
@@ -153,16 +138,16 @@ export function KnowledgeActionModal({
               </div>
             )}
 
-            {status === "ready" && (
+            {availability === "ready" && (
               <div className="space-y-3">
                 <div className="p-3.5 rounded-2xl bg-neutral-100 border border-neutral-300">
                   <p className="text-xs font-semibold text-neutral-900 mb-1.5 flex items-center gap-1.5">
                     <Bot className="w-4 h-4 text-secondary-600" />
-                    <span>{effectiveAgents.length} Assigned Agents:</span>
+                    <span>{assignedAgentsCount} Assigned Agents:</span>
                   </p>
-                  {effectiveAgents.length > 0 ? (
+                  {assignedAgents.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {effectiveAgents.map((agent) => (
+                      {assignedAgents.map((agent) => (
                         <span
                           key={agent.id}
                           className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs bg-neutral-200 text-neutral-900 border border-neutral-300"
@@ -173,7 +158,9 @@ export function KnowledgeActionModal({
                     </div>
                   ) : (
                     <p className="text-xs text-neutral-500">
-                      No agents currently assigned to this knowledge source.
+                      {assignedAgentsCount > 0
+                        ? "Agent details are not available in this view."
+                        : "No agents currently assigned to this knowledge source."}
                     </p>
                   )}
                 </div>
@@ -207,7 +194,7 @@ export function KnowledgeActionModal({
             </div>
           ) : (
             <div className="flex items-center justify-between gap-3 w-full">
-              {status === "failed" ? (
+              {availability === "failed" ? (
                 <Button
                   variant="outline"
                   surface="light"

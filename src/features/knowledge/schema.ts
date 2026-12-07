@@ -66,4 +66,34 @@ export const addKnowledgeSchema = z.discriminatedUnion('sourceType', [
   websiteSourceSchema,
 ]);
 
-export type AddKnowledgeFormData = z.infer<typeof addKnowledgeSchema>;
+export const knowledgeTypeSchema = z.enum(['pdf', 'docx', 'txt', 'url']);
+
+export const knowledgeAvailabilitySchema = z.enum([
+  'ready',
+  'processing',
+  'failed',
+]);
+
+export const assignedAgentSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string().min(1),
+});
+
+/**
+ * Shared shape of a Knowledge source returned by the API. The Agent wizard
+ * stores the same items in its form state, so both features validate against
+ * this single schema.
+ */
+export const knowledgeItemSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string().min(1),
+  description: z.string().nullable(),
+  type: knowledgeTypeSchema,
+  availability: knowledgeAvailabilitySchema,
+  assignedAgentsCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  url: z.string().nullable().optional(),
+  errorMessage: z.string().nullable().optional(),
+  assignedAgents: z.array(assignedAgentSchema).optional(),
+});

@@ -1,26 +1,24 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  type KeyboardEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Upload,
-  Globe,
-  FileText,
-  X,
-  AlertCircle,
-  CheckCircle2,
-} from "lucide-react";
+import { Upload, Globe, FileText, X, AlertCircle } from "lucide-react";
 import { getWorkspacePath } from "@/features/workspaces/constants";
-import { createWorkspaceKnowledge } from "../../service";
+import { createKnowledgeAction } from "../../actions";
 import {
   addKnowledgeSchema,
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE,
   normalizeUrl,
 } from "../../schema";
-import { KnowledgeApiError, type CreateKnowledgeInput } from "../../types";
+import type { CreateKnowledgeInput } from "../../types";
 import { WizardShell } from "@/components/common/wizard-shell";
 import { Input } from "@/components/ui/input";
 import { KnowledgeStepper } from "./knowledge-stepper";
@@ -39,7 +37,6 @@ export interface AddKnowledgeFormValues {
 }
 
 interface ToastState {
-  type: "error" | "success";
   title: string;
   message: string;
 }
@@ -115,7 +112,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
 
   // Keyboard navigation for accessible radio group
   const handleRadioKeyDown = (
-    e: React.KeyboardEvent,
+    e: KeyboardEvent,
     currentRadioType: "file" | "website",
   ) => {
     if (
@@ -332,20 +329,18 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
         };
       }
 
-      await createWorkspaceKnowledge(workspaceId, payload);
-      router.push(`${workspacePath}/knowledge`);
-    } catch (err: unknown) {
-      if (err instanceof KnowledgeApiError) {
-        if (err.code === "DUPLICATE_SOURCE") {
-          const existingName =
-            (err.details?.existingName as string) || data.name;
-          const existingStatus =
-            (err.details?.existingStatus as string) || "Ready";
+      const result = await createKnowledgeAction(workspaceId, payload);
+
+      if (!result.ok) {
+        if (result.code === "DUPLICATE_SOURCE") {
+          const existingName = result.details?.name || data.name;
+          const existingStatus = result.details?.availability || "ready";
+          const displayStatus =
+            existingStatus.charAt(0).toUpperCase() + existingStatus.slice(1);
 
           setToast({
-            type: "error",
             title: "Duplicate Source Detected",
-            message: `A source named "${existingName}" already exists with status "${existingStatus}".`,
+            message: `A source named "${existingName}" already exists with status "${displayStatus}".`,
           });
 
           setError("name", {
@@ -355,47 +350,49 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           return;
         }
 
-        if (err.code === "PAYLOAD_TOO_LARGE") {
+        if (result.code === "PAYLOAD_TOO_LARGE") {
           setCurrentStep(2);
           setError("file", {
             type: "manual",
-            message: err.message || "File size must not exceed 10MB.",
+            message: result.error || "File size must not exceed 10MB.",
           });
           return;
         }
 
-        if (err.code === "VALIDATION_ERROR") {
+        if (result.code === "VALIDATION_ERROR") {
           setError("name", {
             type: "manual",
-            message: err.message,
+            message: result.error,
           });
           return;
         }
 
         setToast({
-          type: "error",
           title: "Submission Error",
-          message: err.message,
+          message: result.error,
         });
         setError("root", {
           type: "manual",
-          message: err.message,
+          message: result.error,
         });
-      } else {
-        const msg =
-          err instanceof Error
-            ? err.message
-            : "Failed to create knowledge source.";
-        setToast({
-          type: "error",
-          title: "Error",
-          message: msg,
-        });
-        setError("root", {
-          type: "manual",
-          message: msg,
-        });
+        return;
       }
+
+      router.push(`${workspacePath}/knowledge`);
+      router.refresh();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Failed to create knowledge source.";
+      setToast({
+        title: "Error",
+        message: msg,
+      });
+      setError("root", {
+        type: "manual",
+        message: msg,
+      });
     }
   };
 
@@ -415,22 +412,14 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           }
         />
 
-        {/* Floating / Inline Toast Notification for 409 Duplicate or API Errors */}
+        {/* Floating / Inline Toast Notification for API Errors */}
         {toast && (
           <div
             role="alert"
-            className={`p-4 rounded-xl border flex items-start justify-between gap-3 shadow-md transition-all ${
-              toast.type === "error"
-                ? "bg-wrong-50 border-wrong-200 text-wrong-900"
-                : "bg-right-50 border-right-200 text-right-900"
-            }`}
+            className="p-4 rounded-xl border flex items-start justify-between gap-3 shadow-md transition-all bg-wrong-50 border-wrong-200 text-wrong-900"
           >
             <div className="flex items-start gap-3">
-              {toast.type === "error" ? (
-                <AlertCircle className="w-5 h-5 text-wrong-600 shrink-0 mt-0.5" />
-              ) : (
-                <CheckCircle2 className="w-5 h-5 text-right-600 shrink-0 mt-0.5" />
-              )}
+              <AlertCircle className="w-5 h-5 text-wrong-600 shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold">{toast.title}</p>
                 <p className="text-xs mt-0.5 opacity-90">{toast.message}</p>

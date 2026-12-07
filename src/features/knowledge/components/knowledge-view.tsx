@@ -1,54 +1,89 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  Plus,
   AlertCircle,
-  Database,
   CheckCircle2,
+  Database,
+  Plus,
+  SearchX,
   X,
 } from "lucide-react";
 import { getWorkspacePath } from "@/features/workspaces/constants";
+import { EmptyState, ErrorState } from "@/components/common";
 import {
-  EmptyState,
-  ErrorState,
-  TableSkeleton,
-} from "@/components/common";
-import {
-  getWorkspaceKnowledge,
-  deleteWorkspaceKnowledge,
-  retryKnowledgeProcessing,
-} from "../service";
-import { formatKnowledgeErrorMessage } from "../mappers";
-import type { KnowledgeItem } from "../types";
+  deleteKnowledgeAction,
+  getKnowledgeAction,
+  retryKnowledgeAction,
+} from "../actions";
+import type {
+  KnowledgeItem,
+  KnowledgeQueryParams,
+  KnowledgeType,
+} from "../types";
 import { KnowledgeTable } from "./knowledge-table";
+import { KnowledgeToolbar } from "./knowledge-toolbar";
 import { KnowledgeActionModal } from "./KnowledgeActionModal";
 import { useKnowledgeModal } from "../hooks/use-knowledge-modal";
 import { useKnowledgePolling } from "../hooks/use-knowledge-polling";
 
+const KNOWLEDGE_TYPES: KnowledgeType[] = ["pdf", "docx", "txt", "url"];
+const SEARCH_DEBOUNCE_MS = 350;
+
 interface KnowledgeViewProps {
   workspaceId: string;
+  initialItems: KnowledgeItem[];
+  initialError?: string | null;
+  query: KnowledgeQueryParams;
 }
 
 interface ToastNotification {
   id: string;
-  type: "success" | "error" | "info";
+  type: "success" | "error";
   message: string;
 }
 
-export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
+export function KnowledgeView({
+  workspaceId,
+  initialItems,
+  initialError = null,
+  query,
+}: KnowledgeViewProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const workspacePath = getWorkspacePath(workspaceId);
 
-  // Data & View States (All 4 States: Loading, Empty, Error, Success)
-  const [items, setItems] = useState<KnowledgeItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isError, setIsError] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string>("");
+  // Data comes from the server page; keep a local copy for polling and
+  // optimistic mutations, resyncing whenever the server sends fresh props.
+  const [items, setItems] = useState(initialItems);
+  const [syncedItems, setSyncedItems] = useState(initialItems);
 
-  // Modal & Mutation in-flight states
+  if (syncedItems !== initialItems) {
+    setSyncedItems(initialItems);
+    setItems(initialItems);
+  }
+
+  const [errorMessage, setErrorMessage] = useState<string | null>(initialError);
+  const [syncedError, setSyncedError] = useState(initialError);
+
+  if (syncedError !== initialError) {
+    setSyncedError(initialError);
+    setErrorMessage(initialError);
+  }
+
+  const initialSearch = query.search ?? "";
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [syncedSearch, setSyncedSearch] = useState(initialSearch);
+
+  if (syncedSearch !== initialSearch) {
+    setSyncedSearch(initialSearch);
+    setSearchInput(initialSearch);
+  }
+
+  // Toolbar, modal, and mutation states
+  const [isTypeMenuOpen, setIsTypeMenuOpen] = useState(false);
   const { modalState, openAvailabilityModal, openRemoveModal, closeModal } =
     useKnowledgeModal();
 
@@ -74,76 +109,96 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Fetch knowledge data
-  const loadData = useCallback(
-    async (showLoadingSpinner = true) => {
-      try {
-        if (showLoadingSpinner) {
-          setIsLoading(true);
-          setIsError(false);
-        }
-        const data = await getWorkspaceKnowledge(workspaceId);
-        setItems(data);
-        setIsError(false);
-      } catch (err) {
-        setIsError(true);
-        setErrorMessage(
-          formatKnowledgeErrorMessage(
-            err instanceof Error ? err.message : undefined,
-          ),
-        );
-      } finally {
-        if (showLoadingSpinner) {
-          setIsLoading(false);
+  const replaceParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const params = new URLSearchParams(window.location.search);
+
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null || value === "") {
+          params.delete(key);
+        } else {
+          params.set(key, value);
         }
       }
+
+      const nextQuery = params.toString();
+      const nextPath = nextQuery ? `${pathname}?${nextQuery}` : pathname;
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+
+      if (currentPath === nextPath) return;
+
+      router.replace(nextPath, { scroll: false });
     },
-    [workspaceId],
+    [pathname, router],
   );
 
+  // Debounce search so typing does not trigger a server request per keystroke.
   useEffect(() => {
-    let ignore = false;
-    getWorkspaceKnowledge(workspaceId)
-      .then((data) => {
-        if (!ignore) {
-          setItems(data);
-          setIsError(false);
-          setIsLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!ignore) {
-          setIsError(true);
-          setErrorMessage(
-            formatKnowledgeErrorMessage(
-              err instanceof Error ? err.message : undefined,
-            ),
-          );
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [workspaceId]);
+    const trimmed = searchInput.trim();
 
-  // Background polling for items in "Processing" state (pauses when document is hidden)
+    if (trimmed === initialSearch) return;
+
+    const timer = window.setTimeout(() => {
+      replaceParams({ search: trimmed || null, page: null });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [searchInput, initialSearch, replaceParams]);
+
+  const loadData = useCallback(
+    async (silent = false) => {
+      const result = await getKnowledgeAction(workspaceId, {
+        page: query.page,
+        limit: query.limit,
+        search: query.search,
+        type: query.type,
+        status: query.status,
+      });
+
+      if (result.ok) {
+        setItems(result.data);
+        setErrorMessage(null);
+        return;
+      }
+
+      if (silent) {
+        addToast("error", result.error);
+      } else {
+        setErrorMessage(result.error);
+      }
+    },
+    [
+      workspaceId,
+      query.page,
+      query.limit,
+      query.search,
+      query.type,
+      query.status,
+      addToast,
+    ],
+  );
+
+  // Background polling for items in "processing" state (pauses when hidden)
   useKnowledgePolling({
     items,
-    onPoll: () => loadData(false),
+    onPoll: () => loadData(true),
     intervalMs: 4000,
   });
 
-  // Selected item for modal
   const selectedItem =
     modalState.status !== "closed"
       ? items.find((i) => i.id === modalState.itemId) || null
       : null;
 
+  const hasActiveFilters = Boolean(
+    query.search || query.type || query.status,
+  );
+
   // Optimistic Remove with State Rollback
-  const handleRemoveItem = async (id?: string) => {
-    const targetId = id || (modalState.status !== "closed" ? modalState.itemId : null);
-    if (!targetId) return;
+  const handleRemoveItem = async (id?: number) => {
+    const targetId =
+      id ?? (modalState.status !== "closed" ? modalState.itemId : null);
+    if (targetId === null) return;
 
     const previousItems = items;
     const itemToRemove = items.find((i) => i.id === targetId);
@@ -153,20 +208,26 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
     setIsRemoving(true);
 
     try {
-      await deleteWorkspaceKnowledge(workspaceId, targetId);
+      const result = await deleteKnowledgeAction(workspaceId, targetId);
+
+      if (!result.ok) {
+        // 2. Rollback state on failure
+        setItems(previousItems);
+        addToast("error", result.error);
+        return;
+      }
+
       closeModal();
       addToast(
         "success",
         `"${itemToRemove?.name || "Knowledge source"}" removed successfully.`,
       );
-    } catch (err) {
-      // 2. Rollback state on failure
+      router.refresh();
+    } catch {
       setItems(previousItems);
       addToast(
         "error",
-        err instanceof Error
-          ? err.message
-          : "Failed to remove knowledge source. Changes have been reverted.",
+        "Failed to remove knowledge source. Changes have been reverted.",
       );
     } finally {
       setIsRemoving(false);
@@ -174,9 +235,10 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
   };
 
   // Optimistic Retry with State Rollback
-  const handleRetryProcessing = async (id?: string) => {
-    const targetId = id || (modalState.status !== "closed" ? modalState.itemId : null);
-    if (!targetId) return;
+  const handleRetryProcessing = async (id?: number) => {
+    const targetId =
+      id ?? (modalState.status !== "closed" ? modalState.itemId : null);
+    if (targetId === null) return;
 
     const previousItems = items;
     const itemToRetry = items.find((i) => i.id === targetId);
@@ -185,31 +247,58 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
     setItems((prev) =>
       prev.map((item) =>
         item.id === targetId
-          ? { ...item, status: "Processing", errorMessage: undefined }
+          ? { ...item, availability: "processing", errorMessage: null }
           : item,
       ),
     );
     setIsRetrying(true);
 
     try {
-      await retryKnowledgeProcessing(workspaceId, targetId);
+      const result = await retryKnowledgeAction(workspaceId, targetId);
+
+      if (!result.ok) {
+        // 2. Rollback state on failure
+        setItems(previousItems);
+        addToast("error", result.error);
+        return;
+      }
+
+      setItems((prev) =>
+        prev.map((item) => (item.id === targetId ? result.data : item)),
+      );
       closeModal();
       addToast(
         "success",
         `Processing re-queued for "${itemToRetry?.name || "source"}".`,
       );
-    } catch (err) {
-      // 2. Rollback state on failure
+      router.refresh();
+    } catch {
       setItems(previousItems);
       addToast(
         "error",
-        err instanceof Error
-          ? err.message
-          : "Failed to retry processing. Changes have been reverted.",
+        "Failed to retry processing. Changes have been reverted.",
       );
     } finally {
       setIsRetrying(false);
     }
+  };
+
+  const handleTypeSelect = (type: KnowledgeType | "all") => {
+    setIsTypeMenuOpen(false);
+    replaceParams({
+      type: type === "all" ? null : type,
+      page: null,
+    });
+  };
+
+  const clearFilters = () => {
+    setSearchInput("");
+    replaceParams({
+      search: null,
+      type: null,
+      status: null,
+      page: null,
+    });
   };
 
   return (
@@ -236,44 +325,60 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
         </Link>
       </div>
 
-      {/* STATE 1: LOADING SKELETON */}
-      {isLoading ? <TableSkeleton showFilter /> : null}
-
-      {/* STATE 2: ERROR STATE WITH WORKING RETRY */}
-      {!isLoading && isError ? (
+      {/* STATE 1: ERROR STATE WITH WORKING RETRY */}
+      {errorMessage ? (
         <ErrorState
           title="Failed to Load Knowledge Sources"
-          description={
-            errorMessage ||
-            "An unexpected error occurred while fetching your workspace knowledge sources. Please retry."
-          }
+          description={errorMessage}
           retryLabel="Retry Connection"
-          onRetry={() => loadData(true)}
+          onRetry={() => loadData(false)}
         />
-      ) : null}
+      ) : (
+        <div className="space-y-4">
+          <KnowledgeToolbar
+            searchQuery={searchInput}
+            onSearchChange={setSearchInput}
+            selectedType={query.type ?? "all"}
+            onTypeSelect={handleTypeSelect}
+            categories={KNOWLEDGE_TYPES}
+            isTypeMenuOpen={isTypeMenuOpen}
+            onToggleTypeMenu={() => setIsTypeMenuOpen((open) => !open)}
+            onCloseTypeMenu={() => setIsTypeMenuOpen(false)}
+          />
 
-      {/* STATE 3: EMPTY STATE (0 items in workspace) */}
-      {!isLoading && !isError && items.length === 0 ? (
-        <EmptyState
-          icon={<Database className="h-7 w-7" aria-hidden="true" />}
-          title="No Knowledge Sources Found"
-          description="You haven't added any knowledge documents or URLs to this workspace yet. Add your first source to train Agents."
-          primaryAction={{
-            label: "Add Knowledge Source",
-            onClick: () => router.push(`${workspacePath}/knowledge/new`),
-            icon: <Plus className="h-4 w-4" aria-hidden="true" />,
-          }}
-        />
-      ) : null}
-
-      {/* STATE 4: SUCCESS STATE (Toolbar & Table) */}
-      {!isLoading && !isError && items.length > 0 && (
-        <KnowledgeTable
-          items={items}
-          onAddKnowledge={() => router.push(`${workspacePath}/knowledge/new`)}
-          onOpenAvailability={(item) => openAvailabilityModal(item.id)}
-          onOpenRemove={(item) => openRemoveModal(item.id)}
-        />
+          {/* STATE 2: EMPTY STATE (no sources or no matches) */}
+          {items.length === 0 ? (
+            hasActiveFilters ? (
+              <EmptyState
+                icon={<SearchX className="h-7 w-7" aria-hidden="true" />}
+                title="No knowledge sources found"
+                description="No sources match your search or selected type."
+                primaryAction={{
+                  label: "Reset filters",
+                  onClick: clearFilters,
+                }}
+              />
+            ) : (
+              <EmptyState
+                icon={<Database className="h-7 w-7" aria-hidden="true" />}
+                title="No Knowledge Sources Found"
+                description="You haven't added any knowledge documents or URLs to this workspace yet. Add your first source to train Agents."
+                primaryAction={{
+                  label: "Add Knowledge Source",
+                  href: `${workspacePath}/knowledge/new`,
+                  icon: <Plus className="h-4 w-4" aria-hidden="true" />,
+                }}
+              />
+            )
+          ) : (
+            /* STATE 3: SUCCESS STATE */
+            <KnowledgeTable
+              items={items}
+              onOpenAvailability={(item) => openAvailabilityModal(item.id)}
+              onOpenRemove={(item) => openRemoveModal(item.id)}
+            />
+          )}
+        </div>
       )}
 
       {/* Action Dialog (Discriminated union: availability vs remove) */}
@@ -298,20 +403,17 @@ export function KnowledgeView({ workspaceId }: KnowledgeViewProps) {
           {toasts.map((toast) => (
             <div
               key={toast.id}
-              className={`pointer-events-auto p-3.5 rounded-xl border text-xs sm:text-sm shadow-xl flex items-start gap-2.5 animate-in slide-in-from-bottom-2 duration-150 ${toast.type === "error"
-                ? "bg-wrong-50 border-wrong-200 text-wrong-950"
-                : toast.type === "success"
-                  ? "bg-right-50 border-right-200 text-right-950"
-                  : "bg-secondary-50 border-secondary-200 text-secondary-950"
-                }`}
+              className={`pointer-events-auto p-3.5 rounded-xl border text-xs sm:text-sm shadow-xl flex items-start gap-2.5 animate-in slide-in-from-bottom-2 duration-150 ${
+                toast.type === "error"
+                  ? "bg-wrong-50 border-wrong-200 text-wrong-950"
+                  : "bg-right-50 border-right-200 text-right-950"
+              }`}
             >
               <div className="shrink-0 mt-0.5">
                 {toast.type === "error" ? (
                   <AlertCircle className="w-4 h-4 text-wrong-600" />
-                ) : toast.type === "success" ? (
-                  <CheckCircle2 className="w-4 h-4 text-right-600" />
                 ) : (
-                  <Database className="w-4 h-4 text-secondary-600" />
+                  <CheckCircle2 className="w-4 h-4 text-right-600" />
                 )}
               </div>
               <div className="flex-1 leading-snug">{toast.message}</div>

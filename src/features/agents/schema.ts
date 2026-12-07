@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knowledgeItemSchema } from "@/features/knowledge/schema";
 
 // ---------------------------------------------------------------------------
 // 1. Zod Schemas
@@ -16,22 +17,13 @@ export const agentActionSchema = z.object({
   integrationStatus: z.enum(["Read", "Write", "Disconnected"]).optional(),
 });
 
-export const agentKnowledgeSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  source: z.string(),
-  type: z.enum(["PDF", "DOCX", "TXT", "URL"]),
-  status: z.enum(["Ready", "Processing", "Failed"]),
-  errorMessage: z.string().optional(),
-});
-
 export const agentFormSchema = z.object({
   name: z.string().trim().min(1, "Enter a name for this Agent."),
   instructions: z.string().trim().min(1, "Instructions cannot be empty."),
   actionIds: z.array(z.string()),
   actions: z.array(agentActionSchema),
-  knowledgeIds: z.array(z.string()),
-  knowledge: z.array(agentKnowledgeSchema),
+  knowledgeIds: z.array(z.number().int().positive()),
+  knowledge: z.array(knowledgeItemSchema),
 });
 
 export type AgentFormData = z.infer<typeof agentFormSchema>;

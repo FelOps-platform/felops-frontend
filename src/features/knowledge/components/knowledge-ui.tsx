@@ -1,65 +1,56 @@
-import React from "react";
+import type { ReactNode } from "react";
 import {
-  FileText,
-  Globe,
-  FileCode,
+  AlertCircle,
   CheckCircle2,
   Clock,
-  AlertCircle,
+  FileCode,
+  FileText,
+  Globe,
 } from "lucide-react";
-import type { KnowledgeStatus, KnowledgeType } from "../types";
+import type { KnowledgeAvailability, KnowledgeType } from "../types";
 import { formatKnowledgeDate } from "../mappers";
 
-export function getTypeIcon(type: KnowledgeType | string) {
-  const normalized = (type || "").toUpperCase().trim();
-  switch (normalized) {
-    case "PDF":
+export function getTypeIcon(type: KnowledgeType) {
+  switch (type) {
+    case "pdf":
+    case "docx":
       return <FileText className="w-4 h-4 text-secondary-500" />;
-    case "URL":
-    case "WEBSITE":
+    case "url":
       return <Globe className="w-4 h-4 text-secondary-500" />;
     default:
       return <FileCode className="w-4 h-4 text-secondary-500" />;
   }
 }
 
-export function getAvailabilityBadge(status: KnowledgeStatus | string) {
-  const normalized = (status || "").toLowerCase().trim();
-  const key =
-    normalized === "indexed" || normalized === "ready"
-      ? "ready"
-      : normalized === "syncing" ||
-          normalized === "processing" ||
-          normalized === "pending"
-        ? "processing"
-        : normalized === "failed" ||
-            normalized === "unavailable" ||
-            normalized === "error"
-          ? "failed"
-          : "default";
+interface AvailabilityConfig {
+  label: string;
+  bg: string;
+  icon: ReactNode;
+}
 
-  const config = {
-    ready: {
-      label: "Ready",
-      bg: "bg-right-100 text-right-950 border-right-400",
-      icon: <CheckCircle2 className="w-3 h-3 text-right-700" />,
-    },
-    processing: {
-      label: "Processing",
-      bg: "bg-secondary2-200 text-secondary2-950 border-secondary2-400",
-      icon: <Clock className="w-3 h-3 text-secondary2-700 animate-pulse" />,
-    },
-    failed: {
-      label: "Failed",
-      bg: "bg-wrong-200 text-wrong-950 border-wrong-400",
-      icon: <AlertCircle className="w-3 h-3 text-wrong-700" />,
-    },
-    default: {
-      label: status,
-      bg: "bg-neutral-200 text-neutral-900 border-neutral-400",
-      icon: null,
-    },
-  }[key];
+const AVAILABILITY_CONFIG: Record<
+  KnowledgeAvailability,
+  AvailabilityConfig
+> = {
+  ready: {
+    label: "Ready",
+    bg: "bg-right-100 text-right-950 border-right-400",
+    icon: <CheckCircle2 className="w-3 h-3 text-right-700" />,
+  },
+  processing: {
+    label: "Processing",
+    bg: "bg-secondary2-200 text-secondary2-950 border-secondary2-400",
+    icon: <Clock className="w-3 h-3 text-secondary2-700 animate-pulse" />,
+  },
+  failed: {
+    label: "Failed",
+    bg: "bg-wrong-200 text-wrong-950 border-wrong-400",
+    icon: <AlertCircle className="w-3 h-3 text-wrong-700" />,
+  },
+};
+
+export function getAvailabilityBadge(availability: KnowledgeAvailability) {
+  const config = AVAILABILITY_CONFIG[availability];
 
   return (
     <span

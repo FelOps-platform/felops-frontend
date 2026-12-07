@@ -1,44 +1,41 @@
-export type KnowledgeStatus = 'Ready' | 'Processing' | 'Failed';
+/** Source type returned by the Knowledge API. */
+export type KnowledgeType = 'pdf' | 'docx' | 'txt' | 'url';
 
-export type KnowledgeType = 'PDF' | 'DOCX' | 'TXT' | 'URL';
-
-export type KnowledgeModalType =
-  | 'unavailable'
-  | 'processing'
-  | 'available'
-  | 'remove_confirm';
+/** Async ingestion state returned by the Knowledge API. */
+export type KnowledgeAvailability = 'ready' | 'processing' | 'failed';
 
 export interface AssignedAgent {
-  id: string;
+  id: number;
   name: string;
 }
 
+/**
+ * Knowledge source summary returned by
+ * `GET /workspaces/{workspaceId}/knowledge`.
+ *
+ * `url`, `errorMessage`, and `assignedAgents` are only populated by the source
+ * detail endpoint and stay optional until detail loading is wired.
+ */
 export interface KnowledgeItem {
-  id: string;
-  workspaceId: string;
+  id: number;
   name: string;
+  description: string | null;
   type: KnowledgeType;
-  source: string; // Display label (e.g. filename or domain)
-  openUrl?: string; // Optional verified web URL or preview URL; omitted for uploaded files
-  status: KnowledgeStatus;
-  assignedAgents: AssignedAgent[];
-  errorMessage?: string;
+  availability: KnowledgeAvailability;
+  assignedAgentsCount: number;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface ModalState {
-  isOpen: boolean;
-  type: KnowledgeModalType;
-  selectedItem: KnowledgeItem | null;
+  url?: string | null;
+  errorMessage?: string | null;
+  assignedAgents?: AssignedAgent[];
 }
 
 export interface KnowledgeQueryParams {
   page?: number;
   limit?: number;
   search?: string;
-  type?: KnowledgeType | 'all';
-  status?: KnowledgeStatus | 'all';
+  type?: KnowledgeType;
+  status?: KnowledgeAvailability;
 }
 
 export type CreateKnowledgeInput =
@@ -55,25 +52,20 @@ export type CreateKnowledgeInput =
       url: string;
     };
 
-export type LegacyCreateKnowledgeInput = {
-  name: string;
-  type?: string;
-  source: string;
-  description?: string;
-  file?: File;
-};
-
 export type KnowledgeErrorCode =
   | 'DUPLICATE_SOURCE'
   | 'VALIDATION_ERROR'
   | 'PAYLOAD_TOO_LARGE'
   | 'UPSTREAM_UNAVAILABLE'
+  | 'UPSTREAM_INVALID_RESPONSE'
+  | 'SOURCE_NOT_FAILED'
   | 'NOT_FOUND';
 
 export interface KnowledgeApiErrorDetails {
-  existingSourceId?: string;
-  existingName?: string;
-  existingStatus?: KnowledgeStatus;
+  sourceId?: number;
+  name?: string;
+  availability?: KnowledgeAvailability;
+  service?: 'storage' | 'ai_service';
   [key: string]: unknown;
 }
 
@@ -97,3 +89,12 @@ export class KnowledgeApiError extends Error {
     Object.setPrototypeOf(this, KnowledgeApiError.prototype);
   }
 }
+
+export type KnowledgeActionResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      error: string;
+      code?: KnowledgeErrorCode;
+      details?: KnowledgeApiErrorDetails;
+    };

@@ -13,10 +13,10 @@ import {
 import { EmptyState, ErrorState, Skeleton } from "@/components/common";
 import {
   formatKnowledgeErrorMessage,
-  type KnowledgeStatus,
+  type KnowledgeAvailability,
   type KnowledgeType,
 } from "@/features/knowledge";
-import { getWorkspaceKnowledge } from "@/features/knowledge/service";
+import { getKnowledgeAction } from "@/features/knowledge/actions";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import type { AgentFormData } from "../../schema";
 
@@ -25,20 +25,20 @@ interface KnowledgeStepProps {
 }
 
 const STATUS_BADGES: Record<
-  KnowledgeStatus,
+  KnowledgeAvailability,
   { label: string; className: string; dotClassName: string }
 > = {
-  Ready: {
+  ready: {
     label: "Ready",
     className: "border-right-200 bg-right-50 text-right-900",
     dotClassName: "bg-right-600",
   },
-  Processing: {
+  processing: {
     label: "Processing",
     className: "border-secondary2-200 bg-secondary2-50 text-secondary2-900",
     dotClassName: "bg-secondary2-600 animate-pulse",
   },
-  Failed: {
+  failed: {
     label: "Processing failed",
     className: "border-wrong-200 bg-wrong-50 text-wrong-900",
     dotClassName: "bg-wrong-600",
@@ -49,22 +49,22 @@ const TYPE_BADGES: Record<
   KnowledgeType,
   { label: string; className: string; avatarClassName: string }
 > = {
-  PDF: {
+  pdf: {
     label: "Document",
     className: "border-neutral-200 bg-neutral-100 text-neutral-800",
     avatarClassName: "bg-secondary-500 text-secondary-50",
   },
-  DOCX: {
+  docx: {
     label: "Document",
     className: "border-neutral-200 bg-neutral-100 text-neutral-800",
     avatarClassName: "bg-secondary-500 text-secondary-50",
   },
-  TXT: {
+  txt: {
     label: "Document",
     className: "border-neutral-200 bg-neutral-100 text-neutral-800",
     avatarClassName: "bg-secondary-500 text-secondary-50",
   },
-  URL: {
+  url: {
     label: "URL",
     className: "border-secondary-200 bg-secondary-50 text-secondary-800",
     avatarClassName: "bg-primary-500 text-secondary-950",
@@ -92,10 +92,18 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
       setError(null);
 
       try {
-        const data = await getWorkspaceKnowledge(workspaceId);
+        const result = await getKnowledgeAction(workspaceId);
+
+        if (!result.ok) {
+          if (isMounted) setError(result.error);
+          return;
+        }
+
         // The form survives this step, so keep its catalog in sync even if the
         // user navigates forward before the request settles.
-        setValue("knowledge", data, { shouldDirty: false });
+        if (isMounted) {
+          setValue("knowledge", result.data, { shouldDirty: false });
+        }
       } catch (err) {
         if (isMounted) {
           setError(
@@ -122,12 +130,12 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
     const query = searchQuery.toLowerCase();
     return (
       item.name.toLowerCase().includes(query) ||
-      item.source.toLowerCase().includes(query)
+      (item.description ?? "").toLowerCase().includes(query)
     );
   });
 
   const readyItemIds = items
-    .filter((item) => item.status === "Ready")
+    .filter((item) => item.availability === "ready")
     .map((item) => item.id);
 
   const selectedCount = items.filter((item) =>
@@ -139,7 +147,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
     readyItemIds.every((id) => selectedKnowledgeIds.includes(id));
 
   const handleToggleItem = (item: AgentFormData["knowledge"][number]) => {
-    if (item.status !== "Ready") return;
+    if (item.availability !== "ready") return;
 
     const currentSet = new Set(selectedKnowledgeIds);
     if (currentSet.has(item.id)) {
@@ -216,8 +224,8 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search knowledge by name or source..."
-                aria-label="Search knowledge sources"
+                placeholder="Search knowledge by name or description..."
+                aria-label="Search knowledge sources by name or description"
                 className="w-full pl-10 pr-4 py-2 text-sm text-neutral-900 bg-neutral-50 border border-neutral-300 rounded-xl placeholder:text-neutral-400 focus:outline-none focus:border-secondary-500 focus:ring-2 focus:ring-secondary-500/20 transition-all"
               />
             </div>
@@ -255,11 +263,11 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
               </div>
             ) : (
               filteredItems.map((item) => {
-                const isReady = item.status === "Ready";
+                const isReady = item.availability === "ready";
                 const isSelected = selectedKnowledgeIds.includes(item.id);
-                const statusBadge = STATUS_BADGES[item.status];
+                const statusBadge = STATUS_BADGES[item.availability];
                 const typeBadge = TYPE_BADGES[item.type];
-                const TypeIcon = item.type === "URL" ? Globe : FileText;
+                const TypeIcon = item.type === "url" ? Globe : FileText;
 
                 return (
                   <div
@@ -330,10 +338,10 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
                         </span>
 
                         <span className="block text-xs text-neutral-700 leading-relaxed mt-1">
-                          {item.source}
+                          {item.description || item.type.toUpperCase()}
                         </span>
 
-                        {item.status === "Failed" && item.errorMessage && (
+                        {item.availability === "failed" && item.errorMessage && (
                           <span className="mt-2 flex items-start gap-1.5 text-xs text-wrong-700">
                             <TriangleAlert
                               aria-hidden="true"
