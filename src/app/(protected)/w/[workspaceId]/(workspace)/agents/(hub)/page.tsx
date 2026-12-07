@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AgentsView } from "@/features/agents/components";
 import { getAgents } from "@/features/agents/service";
+import type { Agent, PaginationMeta } from "@/features/agents/types";
 
 interface AgentsPageProps {
   params: Promise<{ workspaceId: string }>;
@@ -31,14 +32,34 @@ async function AgentsContent({ params, searchParams }: AgentsPageProps) {
   const { page, q } = await searchParams;
   const currentPage = parsePage(page);
   const search = parseSearch(q);
-  const { data, meta } = await getAgents(workspaceId, currentPage, search);
+
+  let agents: Agent[] = [];
+  let meta: PaginationMeta = {
+    page: currentPage,
+    limit: 0,
+    total: 0,
+    totalPages: 0,
+  };
+  let errorMessage: string | null = null;
+
+  try {
+    const result = await getAgents(workspaceId, currentPage, search);
+    agents = result.data;
+    meta = result.meta;
+  } catch (error) {
+    errorMessage =
+      error instanceof Error && error.message
+        ? error.message
+        : "Unable to load Agents right now. Please try again.";
+  }
 
   return (
     <AgentsView
       workspaceId={workspaceId}
-      agents={data}
+      agents={agents}
       meta={meta}
       search={search}
+      errorMessage={errorMessage}
     />
   );
 }

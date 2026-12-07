@@ -15,6 +15,7 @@ import {
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import type { Agent, PaginationMeta } from "../types";
 import { AgentsEmptyState } from "./agents-empty-state";
+import { AgentsErrorState } from "./agents-error-state";
 import { AgentsTable } from "./agents-table";
 
 interface AgentsViewProps {
@@ -22,6 +23,7 @@ interface AgentsViewProps {
   agents: Agent[];
   meta: PaginationMeta;
   search: string;
+  errorMessage?: string | null;
 }
 
 const SEARCH_DEBOUNCE_MS = 350;
@@ -31,6 +33,7 @@ export function AgentsView({
   agents,
   meta,
   search,
+  errorMessage,
 }: AgentsViewProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -167,11 +170,18 @@ export function AgentsView({
         ) : null}
       </div>
 
-      {showFirstAgentEmptyState ? (
+      {errorMessage ? (
+        <AgentsErrorState
+          message={errorMessage}
+          onRetry={() => router.refresh()}
+        />
+      ) : null}
+
+      {!errorMessage && showFirstAgentEmptyState ? (
         <AgentsEmptyState workspaceId={workspaceId} />
       ) : null}
 
-      {showFilteredEmptyState ? (
+      {!errorMessage && showFilteredEmptyState ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-neutral-200 bg-neutral-50 px-6 py-14 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-neutral-200 bg-neutral-100 text-secondary-500">
             <SearchX className="h-6 w-6" aria-hidden="true" />
@@ -192,11 +202,11 @@ export function AgentsView({
         </div>
       ) : null}
 
-      {agents.length > 0 ? (
+      {!errorMessage && agents.length > 0 ? (
         <AgentsTable agents={agents} workspaceId={workspaceId} />
       ) : null}
 
-      {meta.totalPages > 1 ? (
+      {!errorMessage && meta.totalPages > 1 ? (
         <nav
           aria-label="Agents pagination"
           className="flex items-center justify-between gap-3 border-t border-secondary-50/10 pt-5"
