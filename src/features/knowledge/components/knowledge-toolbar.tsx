@@ -1,114 +1,199 @@
 "use client";
 
-import { Search, Filter, ChevronDown, Check, X } from "lucide-react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
+import { Check, ChevronDown, Filter, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { MAX_SEARCH_LENGTH } from "../constants";
+import type { KnowledgeType } from "../types";
 
 interface KnowledgeToolbarProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
-  selectedCategory: string;
-  onCategorySelect: (category: string) => void;
-  categories: string[];
-  isCategoryMenuOpen: boolean;
-  onToggleCategoryMenu: () => void;
-  onCloseCategoryMenu: () => void;
+  onSearchFocus?: () => void;
+  onSearchBlur?: () => void;
+  selectedType: KnowledgeType | "all";
+  onTypeSelect: (type: KnowledgeType | "all") => void;
+  categories: readonly KnowledgeType[];
+  isTypeMenuOpen: boolean;
+  onToggleTypeMenu: () => void;
+  onCloseTypeMenu: () => void;
 }
 
 export function KnowledgeToolbar({
   searchQuery,
   onSearchChange,
-  selectedCategory,
-  onCategorySelect,
+  onSearchFocus,
+  onSearchBlur,
+  selectedType,
+  onTypeSelect,
   categories,
-  isCategoryMenuOpen,
-  onToggleCategoryMenu,
-  onCloseCategoryMenu,
+  isTypeMenuOpen,
+  onToggleTypeMenu,
+  onCloseTypeMenu,
 }: KnowledgeToolbarProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isTypeMenuOpen) return;
+
+    const firstItem = menuRef.current?.querySelector<HTMLElement>(
+      '[role="menuitemradio"]',
+    );
+    firstItem?.focus();
+  }, [isTypeMenuOpen]);
+
+  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onCloseTypeMenu();
+      triggerRef.current?.focus();
+      return;
+    }
+
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+
+    event.preventDefault();
+    const menuItems = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitemradio"]',
+      ) ?? [],
+    );
+
+    if (menuItems.length === 0) return;
+
+    const currentIndex = menuItems.indexOf(
+      document.activeElement as HTMLElement,
+    );
+    const nextIndex =
+      currentIndex === -1
+        ? event.key === "ArrowDown"
+          ? 0
+          : menuItems.length - 1
+        : (currentIndex +
+            (event.key === "ArrowDown" ? 1 : -1) +
+            menuItems.length) %
+          menuItems.length;
+
+    menuItems[nextIndex]?.focus();
+  };
+
   return (
     <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
       {/* Search Input Filter */}
-      <div className="relative flex-1 max-w-sm">
-        <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
+      <div className="relative w-full flex-1 sm:max-w-sm">
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+          aria-hidden="true"
+        />
+        <Input
           type="text"
           value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search sources by name or type..."
-          className="w-full pl-10 pr-9 py-2 text-xs sm:text-sm text-secondary-950 bg-secondary-50 border border-neutral-300 rounded-xl placeholder:text-neutral-400 focus:outline-none focus:border-secondary-500 focus:ring-2 focus:ring-secondary-500/20 transition-all shadow-2xs"
+          onChange={(event) => onSearchChange(event.target.value)}
+          onFocus={onSearchFocus}
+          onBlur={onSearchBlur}
+          placeholder="Search sources by name or description..."
+          aria-label="Search knowledge sources by name or description"
+          maxLength={MAX_SEARCH_LENGTH}
+          className="h-10 pl-10 pr-10"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => onSearchChange("")}
             aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-secondary-950 p-0.5 rounded cursor-pointer"
+            className="absolute right-2.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-secondary-50/10 hover:text-secondary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500/60"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Filter by Category Button */}
+      {/* Filter by Type Button */}
       <div className="relative">
-        <button
-          type="button"
-          onClick={onToggleCategoryMenu}
-          className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-2 rounded-xl border border-neutral-300 bg-secondary-50 hover:bg-secondary-100 text-secondary-950 text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-secondary-500/20"
+        <Button
+          ref={triggerRef}
+          variant="secondary"
+          size="sm"
+          onClick={onToggleTypeMenu}
+          aria-haspopup="menu"
+          aria-expanded={isTypeMenuOpen}
+          className="h-10 w-full px-3.5 sm:w-auto"
         >
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-secondary-700" />
-            <span>
-              {selectedCategory === "all"
-                ? "Filter by category"
-                : selectedCategory}
+          <span className="flex w-full items-center justify-between gap-2.5 sm:w-auto sm:justify-start">
+            <span className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+              <span>
+                {selectedType === "all"
+                  ? "Filter by type"
+                  : selectedType.toUpperCase()}
+              </span>
             </span>
-          </div>
-          <ChevronDown
-            className={`w-3.5 h-3.5 text-neutral-500 transition-transform ${
-              isCategoryMenuOpen ? "rotate-180" : ""
-            }`}
-          />
-        </button>
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 text-neutral-500 transition-transform ${
+                isTypeMenuOpen ? "rotate-180" : ""
+              }`}
+            />
+          </span>
+        </Button>
 
-        {/* Category Dropdown Menu */}
-        {isCategoryMenuOpen && (
+        {/* Type Dropdown Menu */}
+        {isTypeMenuOpen && (
           <>
-            <div className="fixed inset-0 z-30" onClick={onCloseCategoryMenu} />
-            <div className="absolute right-0 mt-1.5 z-40 w-48 rounded-xl bg-secondary-50 border border-neutral-300 p-1.5 shadow-xl text-xs sm:text-sm animate-in fade-in zoom-in-95 duration-100">
+            <div className="fixed inset-0 z-30" onClick={onCloseTypeMenu} />
+            <div
+              ref={menuRef}
+              role="menu"
+              onKeyDown={handleMenuKeyDown}
+              className="absolute right-0 z-40 mt-1.5 w-48 rounded-xl border border-secondary-50/10 bg-neutral-900 p-1.5 text-xs shadow-xl animate-in fade-in zoom-in-95 duration-100 sm:text-sm"
+            >
               <button
                 type="button"
+                role="menuitemradio"
+                aria-checked={selectedType === "all"}
                 onClick={() => {
-                  onCategorySelect("all");
-                  onCloseCategoryMenu();
+                  onTypeSelect("all");
+                  onCloseTypeMenu();
                 }}
-                className={`w-full text-left px-3 py-2 rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
-                  selectedCategory === "all"
-                    ? "bg-secondary-100 font-bold text-secondary-950"
-                    : "text-secondary-950 hover:bg-secondary-100/60"
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
+                  selectedType === "all"
+                    ? "bg-secondary-500/15 font-bold text-secondary-50"
+                    : "text-secondary-100 hover:bg-secondary-50/10"
                 }`}
               >
-                <span>All Categories</span>
-                {selectedCategory === "all" && (
-                  <Check className="w-3.5 h-3.5 text-secondary-700" />
+                <span>All types</span>
+                {selectedType === "all" && (
+                  <Check
+                    className="h-3.5 w-3.5 text-secondary-400"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
 
-              {categories.map((cat) => (
+              {categories.map((type) => (
                 <button
-                  key={cat}
+                  key={type}
                   type="button"
+                  role="menuitemradio"
+                  aria-checked={selectedType === type}
                   onClick={() => {
-                    onCategorySelect(cat);
-                    onCloseCategoryMenu();
+                    onTypeSelect(type);
+                    onCloseTypeMenu();
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
-                    selectedCategory.toLowerCase() === cat.toLowerCase()
-                      ? "bg-secondary-100 font-bold text-secondary-950"
-                      : "text-secondary-950 hover:bg-secondary-100/60"
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
+                    selectedType === type
+                      ? "bg-secondary-500/15 font-bold text-secondary-50"
+                      : "text-secondary-100 hover:bg-secondary-50/10"
                   }`}
                 >
-                  <span>{cat}</span>
-                  {selectedCategory.toLowerCase() === cat.toLowerCase() && (
-                    <Check className="w-3.5 h-3.5 text-secondary-700" />
+                  <span>{type.toUpperCase()}</span>
+                  {selectedType === type && (
+                    <Check
+                      className="h-3.5 w-3.5 text-secondary-400"
+                      aria-hidden="true"
+                    />
                   )}
                 </button>
               ))}

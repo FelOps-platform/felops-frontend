@@ -1,97 +1,79 @@
-import { ApiError } from '@/lib/api/errors';
+/** Source type returned by the Knowledge API. */
+export type KnowledgeType = 'pdf' | 'docx' | 'txt' | 'url';
 
-export type KnowledgeStatus = 'Ready' | 'Processing' | 'Failed';
-
-export type KnowledgeType = 'PDF' | 'DOCX' | 'TXT' | 'URL';
-
-export type KnowledgeModalType =
-  | 'unavailable'
-  | 'processing'
-  | 'available'
-  | 'remove_confirm';
+/** Async ingestion state returned by the Knowledge API. */
+export type KnowledgeAvailability = 'ready' | 'processing' | 'failed';
 
 export interface AssignedAgent {
-  id: string;
+  id: number;
   name: string;
 }
 
+/**
+ * Knowledge source summary returned by
+ * `GET /workspaces/{workspaceId}/knowledge`.
+ *
+ * `url`, `errorMessage`, and `assignedAgents` are not part of the list
+ * response; they are only returned by the source detail endpoint.
+ */
 export interface KnowledgeItem {
-  id: string;
-  workspaceId: string;
+  id: number;
   name: string;
+  description: string | null;
   type: KnowledgeType;
-  source: string; // Display label (e.g. filename or domain)
-  openUrl?: string; // Optional verified web URL or preview URL; omitted for uploaded files
-  status: KnowledgeStatus;
-  assignedAgents: AssignedAgent[];
-  errorMessage?: string;
+  availability: KnowledgeAvailability;
+  assignedAgentsCount: number;
   createdAt: string;
   updatedAt: string;
+  url?: string | null;
+  errorMessage?: string | null;
+  assignedAgents?: AssignedAgent[];
 }
 
-export interface ModalState {
-  isOpen: boolean;
-  type: KnowledgeModalType;
-  selectedItem: KnowledgeItem | null;
+/**
+ * Full Knowledge source returned by
+ * `GET /workspaces/{workspaceId}/knowledge/{sourceId}`.
+ */
+export interface KnowledgeItemDetail extends KnowledgeItem {
+  url: string | null;
+  errorMessage: string | null;
+  assignedAgents: AssignedAgent[];
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedKnowledge {
+  data: KnowledgeItem[];
+  meta: PaginationMeta;
 }
 
 export interface KnowledgeQueryParams {
   page?: number;
   limit?: number;
   search?: string;
-  type?: KnowledgeType | 'all';
-  status?: KnowledgeStatus | 'all';
+  type?: KnowledgeType;
+  status?: KnowledgeAvailability;
 }
 
 export type CreateKnowledgeInput =
   | {
-      kind: 'file';
+      type: 'file';
       name: string;
       description?: string;
       file: File;
     }
   | {
-      kind: 'website';
+      type: 'url';
       name: string;
       description?: string;
       url: string;
     };
 
-export type LegacyCreateKnowledgeInput = {
-  name: string;
-  type?: string;
-  source: string;
-  description?: string;
-  file?: File;
-};
-
-export type KnowledgeErrorCode =
-  | 'DUPLICATE_SOURCE'
-  | 'VALIDATION_ERROR'
-  | 'PAYLOAD_TOO_LARGE'
-  | 'UPSTREAM_UNAVAILABLE'
-  | 'NOT_FOUND';
-
-export interface KnowledgeApiErrorDetails {
-  existingSourceId?: string;
-  existingName?: string;
-  existingStatus?: KnowledgeStatus;
-  [key: string]: unknown;
-}
-
-export class KnowledgeApiError extends ApiError<KnowledgeErrorCode> {
-  readonly details?: KnowledgeApiErrorDetails;
-
-  constructor(
-    message: string,
-    code: KnowledgeErrorCode,
-    status: number,
-    details?: KnowledgeApiErrorDetails,
-    cause?: unknown
-  ) {
-    super(message, code, status, cause);
-    this.name = 'KnowledgeApiError';
-    this.details = details;
-    Object.setPrototypeOf(this, KnowledgeApiError.prototype);
-  }
-}
+export type KnowledgeActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };

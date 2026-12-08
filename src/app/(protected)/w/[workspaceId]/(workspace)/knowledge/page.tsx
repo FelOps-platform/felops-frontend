@@ -1,26 +1,121 @@
 import { Suspense } from "react";
+import { ListPageSkeleton } from "@/components/common";
 import { KnowledgeView } from "@/features/knowledge/components";
+import {
+  DEFAULT_LIMIT,
+  KNOWLEDGE_AVAILABILITIES,
+  KNOWLEDGE_TYPES,
+  MAX_LIMIT,
+  MAX_SEARCH_LENGTH,
+} from "@/features/knowledge/constants";
+import { getWorkspaceKnowledge } from "@/features/knowledge/service";
+import type {
+  KnowledgeAvailability,
+  KnowledgeItem,
+  KnowledgeQueryParams,
+  KnowledgeType,
+  PaginationMeta,
+} from "@/features/knowledge/types";
 
 interface KnowledgePageProps {
   params: Promise<{ workspaceId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function KnowledgeContent({ params }: KnowledgePageProps) {
+const DEFAULT_PAGE = 1;
+
+function getParam(value?: string | string[]): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parsePositiveInt(
+  value: string | string[] | undefined,
+  fallback: number,
+): number {
+  const parsed = Number(getParam(value));
+
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseLimit(value?: string | string[]): number {
+  return Math.min(parsePositiveInt(value, DEFAULT_LIMIT), MAX_LIMIT);
+}
+
+function parseSearch(value?: string | string[]): string | undefined {
+  const search = (getParam(value) ?? "").trim().slice(0, MAX_SEARCH_LENGTH);
+  return search || undefined;
+}
+
+function parseType(value?: string | string[]): KnowledgeType | undefined {
+  const type = getParam(value) as KnowledgeType | undefined;
+
+  return type && KNOWLEDGE_TYPES.includes(type) ? type : undefined;
+}
+
+function parseStatus(
+  value?: string | string[],
+): KnowledgeAvailability | undefined {
+  const status = getParam(value) as KnowledgeAvailability | undefined;
+
+  return status && KNOWLEDGE_AVAILABILITIES.includes(status)
+    ? status
+    : undefined;
+}
+
+async function KnowledgeContent({ params, searchParams }: KnowledgePageProps) {
   const { workspaceId } = await params;
-  return <KnowledgeView workspaceId={workspaceId} />;
+  const search = await searchParams;
+
+  const created = getParam(search.created) === "1";
+
+  const query: KnowledgeQueryParams = {
+    page: parsePositiveInt(search.page, DEFAULT_PAGE),
+    limit: parseLimit(search.limit),
+    search: parseSearch(search.search),
+    type: parseType(search.type),
+    status: parseStatus(search.status),
+  };
+
+  let items: KnowledgeItem[] = [];
+  let meta: PaginationMeta = {
+    page: query.page ?? DEFAULT_PAGE,
+    limit: query.limit ?? DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 0,
+  };
+  let errorMessage: string | null = null;
+
+  try {
+    const result = await getWorkspaceKnowledge(workspaceId, query);
+    items = result.data;
+    meta = result.meta;
+  } catch (error) {
+    errorMessage =
+      error instanceof Error && error.message
+        ? error.message
+        : "Unable to load Knowledge sources right now. Please try again.";
+  }
+
+  return (
+    <KnowledgeView
+      key={workspaceId}
+      workspaceId={workspaceId}
+      data={items}
+      meta={meta}
+      query={query}
+      errorMessage={errorMessage}
+      created={created}
+    />
+  );
 }
 
-export default function KnowledgePage({ params }: KnowledgePageProps) {
+export default function KnowledgePage({
+  params,
+  searchParams,
+}: KnowledgePageProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-6 max-w-6xl animate-pulse">
-          <div className="h-14 bg-secondary-900/30 rounded-2xl w-1/3" />
-          <div className="h-64 bg-secondary-900/20 rounded-2xl w-full" />
-        </div>
-      }
-    >
-      <KnowledgeContent params={params} />
+    <Suspense fallback={<ListPageSkeleton showFilter />}>
+      <KnowledgeContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

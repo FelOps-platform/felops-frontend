@@ -29,17 +29,21 @@ export function KnowledgeFormFooter({
 
   return (
     <div className="flex justify-between items-center pt-6 mt-8 border-t border-neutral-200">
-      {/* Cancel on step 1, or Back on subsequent steps */}
       {isFirstStep ? (
-        <Link
-          href={`${workspacePath}/knowledge`}
-          className="px-4 py-2 text-sm font-semibold text-neutral-900 hover:text-neutral-700 bg-transparent transition-colors cursor-pointer active:scale-[0.99] inline-flex items-center justify-center rounded-xl"
-        >
-          Cancel
-        </Link>
+        isSubmitting ? (
+          <Button variant="ghost" surface="light" disabled>
+            Cancel
+          </Button>
+        ) : (
+          <Link
+            href={`${workspacePath}/knowledge`}
+            className="inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+          >
+            Cancel
+          </Link>
+        )
       ) : (
         <Button
-          type="button"
           variant="ghost"
           surface="light"
           onClick={onBack}
@@ -49,14 +53,12 @@ export function KnowledgeFormFooter({
         </Button>
       )}
 
-      {/* Continue on steps 1-2, or Finish on last step */}
       <Button
-        type="button"
         variant="primary"
         surface="light"
         onClick={onNext}
         disabled={isNextDisabled || isSubmitting}
-        isLoading={isSubmitting}
+        isLoading={isLastStep && isSubmitting}
       >
         {isLastStep
           ? isSubmitting

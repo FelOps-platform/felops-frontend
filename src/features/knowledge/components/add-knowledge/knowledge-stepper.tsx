@@ -6,12 +6,14 @@ export interface KnowledgeStepperProps {
   currentStep: number;
   totalSteps?: number;
   onStepClick: (stepId: number) => void;
+  disabled?: boolean;
 }
 
 export function KnowledgeStepper({
   currentStep,
   totalSteps = 3,
   onStepClick,
+  disabled = false,
 }: KnowledgeStepperProps) {
   return (
     <StepperProgress
@@ -20,6 +22,7 @@ export function KnowledgeStepper({
       onStepClick={onStepClick}
       orientation="horizontal"
       ariaLabel="Add Knowledge Progress"
+      disabled={disabled}
     />
   );
 }

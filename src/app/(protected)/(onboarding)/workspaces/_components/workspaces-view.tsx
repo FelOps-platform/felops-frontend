@@ -4,13 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   Building2,
   ChevronRight,
   Plus,
-  RotateCw,
 } from "lucide-react";
-import { Button } from "@/components/ui";
+import {
+  EmptyState,
+  ErrorState,
+  Skeleton,
+} from "@/components/common";
 import { SignOutButton } from "@/features/auth/components";
 import { getWorkspaceInitials, type Workspace } from "@/features/workspaces";
 import {
@@ -93,73 +95,42 @@ export function WorkspacesView() {
 
       {/* State 1: Loading Skeleton */}
       {isLoading ? (
-        <div
-          aria-label="Loading workspaces"
-          className="space-y-2.5 animate-pulse"
-        >
-          <div className="h-16 w-full rounded-xl bg-neutral-900/60 border border-secondary-50/10" />
-          <div className="h-16 w-full rounded-xl bg-neutral-900/60 border border-secondary-50/10" />
-          <div className="h-16 w-full rounded-xl bg-neutral-900/60 border border-secondary-50/10" />
-          <div className="h-12 w-full rounded-xl bg-neutral-900/40 mt-4" />
+        <div aria-label="Loading workspaces" className="space-y-2.5">
+          {[0, 1, 2].map((row) => (
+            <Skeleton
+              key={row}
+              tone="dark"
+              className="h-16 w-full border border-secondary-50/10"
+            />
+          ))}
+          <Skeleton tone="dark" className="mt-4 h-12 w-full" />
         </div>
       ) : null}
 
       {/* State 2: Error State with Retry */}
       {!isLoading && isError ? (
-        <div
-          role="alert"
-          className="flex flex-col items-center justify-center p-8 text-center rounded-2xl bg-neutral-900/50 border border-wrong-500/30 space-y-4"
-        >
-          <div className="w-11 h-11 rounded-2xl bg-wrong-500/15 border border-wrong-500/30 flex items-center justify-center text-wrong-400">
-            <AlertCircle className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-semibold text-secondary-50">
-              Unable to Load Workspaces
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-400 max-w-sm">
-              {errorMessage ||
-                "An unexpected error occurred while loading your workspaces."}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            onClick={() => void loadWorkspaces()}
-          >
-            <RotateCw className="w-4 h-4" aria-hidden="true" />
-            <span>Retry</span>
-          </Button>
-        </div>
+        <ErrorState
+          title="Unable to Load Workspaces"
+          description={
+            errorMessage ||
+            "An unexpected error occurred while loading your workspaces."
+          }
+          onRetry={() => void loadWorkspaces()}
+        />
       ) : null}
 
       {/* State 3: Empty State */}
       {!isLoading && !isError && workspaces.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-8 text-center rounded-2xl bg-neutral-900/40 border border-secondary-50/15 space-y-4">
-          <div className="w-11 h-11 rounded-2xl bg-secondary-500/15 border border-secondary-500/30 flex items-center justify-center text-secondary-300">
-            <Building2 className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-base font-semibold text-secondary-50">
-              No Workspaces Yet
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-400 max-w-sm">
-              Create your first workspace to start configuring AI agents and
-              connecting knowledge sources.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="primary"
-            size="lg"
-            onClick={() => router.push(NEW_WORKSPACE_PATH)}
-            className="w-full"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Create Your First Workspace</span>
-          </Button>
-        </div>
+        <EmptyState
+          icon={<Building2 className="h-7 w-7" aria-hidden="true" />}
+          title="No Workspaces Yet"
+          description="Create your first workspace to start configuring AI agents and connecting knowledge sources."
+          primaryAction={{
+            label: "Create Your First Workspace",
+            onClick: () => router.push(NEW_WORKSPACE_PATH),
+            icon: <Plus className="h-4 w-4" aria-hidden="true" />,
+          }}
+        />
       ) : null}
 
       {/* State 4: Success State */}

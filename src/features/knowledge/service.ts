@@ -1,283 +1,395 @@
+import "server-only";
+
+import { getAuthCookie } from "@/features/auth/session.server";
 import {
-  KnowledgeItem,
+  knowledgeDetailResponseSchema,
+  knowledgeItemResponseSchema,
+  knowledgeListResponseSchema,
+} from "./schema";
+import type {
   CreateKnowledgeInput,
-  LegacyCreateKnowledgeInput,
+  KnowledgeItem,
+  KnowledgeItemDetail,
   KnowledgeQueryParams,
-  KnowledgeApiError,
+  PaginatedKnowledge,
 } from "./types";
-import { mapDtoToKnowledgeItem } from "./mappers";
-import { MAX_FILE_SIZE } from "./schema";
 
-const DUMMY_PDF_URL =
-  "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.WORKSPACES_API_URL ||
+  ""
+).replace(/\/+$/, "");
 
-const INITIAL_MOCK_ITEMS: Array<Partial<KnowledgeItem>> = [
-  {
-    id: "kn_doc_001",
-    name: "Customer Refund Policy",
-    type: "PDF",
-    source: "refund_policy_2026.pdf",
-    openUrl: DUMMY_PDF_URL,
-    status: "Ready",
-    assignedAgents: [
-      { id: "agent_1", name: "Customer Support" },
-      { id: "agent_2", name: "Billing Assistant" },
-    ],
-    createdAt: "2026-11-10T08:30:00Z",
-    updatedAt: "2026-11-10T08:30:00Z",
-  },
-  {
-    id: "kn_web_002",
-    name: "Product Documentation",
-    type: "URL",
-    source: "docs.felops.com",
-    openUrl: "https://docs.felops.com",
-    status: "Ready",
-    assignedAgents: [
-      { id: "agent_3", name: "Developer Assistant" },
-      { id: "agent_4", name: "Technical Support" },
-      { id: "agent_5", name: "Docs Bot" },
-    ],
-    createdAt: "2026-11-12T11:45:00Z",
-    updatedAt: "2026-11-12T11:45:00Z",
-  },
-  {
-    id: "kn_faq_003",
-    name: "Support Q&A Database",
-    type: "PDF",
-    source: "support_faq_v2.pdf",
-    openUrl: DUMMY_PDF_URL,
-    status: "Processing",
-    assignedAgents: [],
-    createdAt: "2026-11-14T14:15:00Z",
-    updatedAt: "2026-11-14T14:15:00Z",
-  },
-  {
-    id: "kn_db_004",
-    name: "Enterprise SLA Agreements",
-    type: "URL",
-    source: "notion.so/felops-enterprise-sla",
-    openUrl: "https://notion.so/felops-enterprise-sla",
-    status: "Ready",
-    assignedAgents: [
-      { id: "agent_6", name: "Enterprise Sales" },
-      { id: "agent_7", name: "Legal Assistant" },
-    ],
-    createdAt: "2026-11-15T09:20:00Z",
-    updatedAt: "2026-11-15T09:20:00Z",
-  },
-  {
-    id: "kn_doc_005",
-    name: "Billing & Payment Guidelines",
-    type: "PDF",
-    source: "billing_guidelines.pdf",
-    status: "Failed",
-    errorMessage:
-      "We couldn't process this source. Please try again or upload a different file.",
-    assignedAgents: [],
-    createdAt: "2026-11-15T16:00:00Z",
-    updatedAt: "2026-11-15T16:00:00Z",
-  },
-];
+const KNOWLEDGE_PAGE_LIMIT = 20;
 
-// Private workspace-scoped store to avoid shared mutable state between tenants or tests
-const workspaceStores = new Map<string, KnowledgeItem[]>();
+function getKnowledgeUrl(workspaceId: string): string {
+  return `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/knowledge`;
+}
 
-function getOrCreateStore(workspaceId: string): KnowledgeItem[] {
-  let store = workspaceStores.get(workspaceId);
-  if (!store) {
-    store = INITIAL_MOCK_ITEMS.map((item) =>
-      mapDtoToKnowledgeItem(item, workspaceId),
+type FileKnowledgeType = "pdf" | "docx" | "txt";
+
+function getFileKnowledgeType(file: File): FileKnowledgeType {
+  const mimeType = file.type.toLowerCase();
+  const fileName = file.name.toLowerCase();
+
+  if (mimeType === "application/pdf" || fileName.endsWith(".pdf")) {
+    return "pdf";
+  }
+
+  if (
+    mimeType ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    fileName.endsWith(".docx")
+  ) {
+    return "docx";
+  }
+
+  if (mimeType === "text/plain" || fileName.endsWith(".txt")) {
+    return "txt";
+  }
+
+  throw new Error("Unsupported file type. Upload a PDF, DOCX, or TXT file.");
+}
+
+interface KnowledgeRequestInit extends Omit<RequestInit, "headers"> {
+  headers?: Record<string, string>;
+}
+
+/** Authenticated fetch against the Knowledge API with a shared error surface. */
+async function knowledgeFetch(
+  workspaceId: string,
+  path = "",
+  init: KnowledgeRequestInit = {},
+): Promise<Response> {
+  if (!API_URL) {
+    throw new Error("Knowledge service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const { headers, ...rest } = init;
+
+  try {
+    return await fetch(`${getKnowledgeUrl(workspaceId)}${path}`, {
+      ...rest,
+      headers: { Authorization: `Bearer ${token}`, ...headers },
+      cache: "no-store",
+      signal: rest.signal ?? AbortSignal.timeout(30_000),
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError")
+    ) {
+      throw new Error("The request took too long. Please try again.");
+    }
+
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
     );
-    workspaceStores.set(workspaceId, store);
   }
-  return store;
 }
 
-function clone<T>(val: T): T {
-  if (typeof structuredClone === "function") {
-    return structuredClone(val);
-  }
-  return JSON.parse(JSON.stringify(val));
-}
-
-/**
- * Fetch knowledge sources for a specific workspace with optional query filtering and pagination.
- */
 export async function getWorkspaceKnowledge(
   workspaceId: string,
-  params?: KnowledgeQueryParams,
-): Promise<KnowledgeItem[]> {
-  const store = getOrCreateStore(workspaceId);
-  let result = [...store];
+  params: KnowledgeQueryParams = {},
+): Promise<PaginatedKnowledge> {
+  const query = new URLSearchParams({
+    page: String(params.page ?? 1),
+    limit: String(params.limit ?? KNOWLEDGE_PAGE_LIMIT),
+  });
 
-  if (params?.search) {
-    const q = params.search.toLowerCase().trim();
-    result = result.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        item.source.toLowerCase().includes(q),
-    );
+  const search = params.search?.trim();
+
+  if (search) {
+    query.set("search", search);
   }
 
-  if (params?.type && params.type !== "all") {
-    result = result.filter((item) => item.type === params.type);
+  if (params.type) {
+    query.set("type", params.type);
   }
 
-  if (params?.status && params.status !== "all") {
-    result = result.filter((item) => item.status === params.status);
+  if (params.status) {
+    query.set("status", params.status);
   }
 
-  // Always sorted newest first
-  result.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  const res = await knowledgeFetch(workspaceId, `?${query.toString()}`);
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (res.status === 404) {
+      throw new Error(
+        "This workspace could not be found. Please refresh the page and try again.",
+      );
+    }
+
+    if (res.status === 422) {
+      throw new Error(
+        "Some filters are invalid. Please reset them and try again.",
+      );
+    }
+
+    throw new Error("Unable to load knowledge sources. Please try again.");
+  }
+
+  const parsed = knowledgeListResponseSchema.safeParse(
+    await res.json().catch(() => null),
   );
 
-  if (params?.page && params?.limit) {
-    const start = (params.page - 1) * params.limit;
-    result = result.slice(start, start + params.limit);
+  if (!parsed.success) {
+    throw new Error("Unexpected knowledge response.");
   }
 
-  return clone(result);
+  return parsed.data;
 }
 
-/**
- * Create a new knowledge source in a workspace. Simulates async 202 ingestion and duplicate checking.
- */
-export async function createWorkspaceKnowledge(
+export async function getWorkspaceKnowledgeDetail(
   workspaceId: string,
-  rawInput: CreateKnowledgeInput | LegacyCreateKnowledgeInput,
-): Promise<KnowledgeItem> {
-  const store = getOrCreateStore(workspaceId);
-
-  // Normalize input if using legacy structure
-  const input: CreateKnowledgeInput =
-    "kind" in rawInput
-      ? rawInput
-      : rawInput.file
-        ? {
-            kind: "file",
-            name: rawInput.name,
-            file: rawInput.file,
-            description: rawInput.description,
-          }
-        : {
-            kind: "website",
-            name: rawInput.name,
-            url: rawInput.source,
-            description: rawInput.description,
-          };
-
-  const targetIdentifier =
-    input.kind === "file" ? input.file.name.trim() : input.url.trim();
-
-  // 1. Duplicate check (409)
-  const existing = store.find(
-    (item) =>
-      item.name.toLowerCase() === input.name.trim().toLowerCase() ||
-      item.source.toLowerCase() === targetIdentifier.toLowerCase(),
-  );
-
-  if (existing) {
-    throw new KnowledgeApiError(
-      `Knowledge source "${input.name}" already exists in this workspace.`,
-      "DUPLICATE_SOURCE",
-      409,
-      {
-        existingSourceId: existing.id,
-        existingName: existing.name,
-        existingStatus: existing.status,
-      },
-    );
-  }
-
-  // 2. Payload size check for files (413)
-  if (input.kind === "file" && input.file.size > MAX_FILE_SIZE) {
-    throw new KnowledgeApiError(
-      "File size exceeds the 10MB limit.",
-      "PAYLOAD_TOO_LARGE",
-      413,
-    );
-  }
-
-  const now = new Date().toISOString();
-  let type: KnowledgeItem["type"] = "PDF";
-  let source = "";
-  let openUrl: string | undefined;
-
-  if (input.kind === "file") {
-    const ext = input.file.name.split(".").pop()?.toUpperCase();
-    if (ext === "DOCX") type = "DOCX";
-    else if (ext === "TXT") type = "TXT";
-    else type = "PDF";
-    source = input.file.name;
-  } else {
-    type = "URL";
-    source = input.url.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-    openUrl = /^https?:\/\//i.test(input.url)
-      ? input.url
-      : `https://${input.url}`;
-  }
-
-  const newItem: KnowledgeItem = {
-    id: `kn_${Date.now()}`,
+  sourceId: number,
+): Promise<KnowledgeItemDetail> {
+  const res = await knowledgeFetch(
     workspaceId,
-    name: input.name.trim(),
-    type,
-    source,
-    openUrl,
-    status: "Processing",
-    assignedAgents: [],
-    createdAt: now,
-    updatedAt: now,
-  };
+    `/${encodeURIComponent(String(sourceId))}`,
+  );
 
-  store.unshift(newItem);
-  return clone(newItem);
-}
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
 
-/**
- * Retry processing an unavailable or failed knowledge item.
- */
-export async function retryKnowledgeProcessing(
-  workspaceId: string,
-  itemId: string,
-): Promise<KnowledgeItem> {
-  const store = getOrCreateStore(workspaceId);
-  const item = store.find((i) => i.id === itemId);
+    if (res.status === 404) {
+      throw new Error(
+        "This knowledge source could not be found. It may have been removed.",
+      );
+    }
 
-  if (!item) {
-    throw new KnowledgeApiError(
-      `Knowledge item with id "${itemId}" not found.`,
-      "NOT_FOUND",
-      404,
+    throw new Error(
+      "Unable to load the knowledge source details. Please try again.",
     );
   }
 
-  item.status = "Processing";
-  delete item.errorMessage;
-  item.updatedAt = new Date().toISOString();
+  const parsed = knowledgeDetailResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
 
-  return clone(item);
+  if (!parsed.success) {
+    throw new Error("Unexpected knowledge response.");
+  }
+
+  return parsed.data.data;
 }
 
-/**
- * Remove a knowledge item from a workspace.
- */
+interface KnowledgeApiErrorPayload {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: Array<{ resource?: string }> | { resource?: string };
+  };
+}
+
+function getKnowledgeMutationErrorMessage(
+  status: number,
+  payload: KnowledgeApiErrorPayload | null,
+  fallback: string,
+  options: { sourceNotFailed?: boolean } = {},
+): string {
+  const code = payload?.error?.code;
+  const details = payload?.error?.details;
+  const resource = Array.isArray(details)
+    ? details.find((detail) => detail?.resource)?.resource
+    : details?.resource;
+
+  if (status === 401 || code === "UNAUTHENTICATED") {
+    return "Your session has expired. Please sign in again.";
+  }
+
+  if (status === 404 || code === "NOT_FOUND") {
+    return resource === "knowledge_source"
+      ? "This knowledge source could not be found. It may have already been removed."
+      : "This workspace could not be found. Please refresh the page and try again.";
+  }
+
+  if (
+    options.sourceNotFailed &&
+    (status === 409 || code === "SOURCE_NOT_FAILED")
+  ) {
+    return "This knowledge source is no longer in a failed state. Please refresh the page and try again.";
+  }
+
+  if (
+    status === 502 ||
+    status === 503 ||
+    code === "UPSTREAM_UNAVAILABLE" ||
+    code === "UPSTREAM_INVALID_RESPONSE"
+  ) {
+    return "The knowledge service is unavailable right now. Please try again in a moment.";
+  }
+
+  return fallback;
+}
+
+function getKnowledgeCreateErrorMessage(
+  status: number,
+  payload: KnowledgeApiErrorPayload | null,
+): string {
+  const code = payload?.error?.code;
+
+  if (code === "DUPLICATE_SOURCE") {
+    return "A knowledge source with this name or URL already exists in this workspace.";
+  }
+
+  if (
+    status === 413 ||
+    code === "FILE_TOO_LARGE" ||
+    code === "PAYLOAD_TOO_LARGE"
+  ) {
+    return "The file is too large. Upload a file of 10MB or less.";
+  }
+
+  if (
+    code === "INVALID_FILE_TYPE" ||
+    code === "UNSUPPORTED_FILE_TYPE"
+  ) {
+    return "Unsupported file type. Upload a PDF, DOCX, or TXT file.";
+  }
+
+  if (
+    status === 422 ||
+    code === "VALIDATION_ERROR" ||
+    code === "INVALID_SOURCE"
+  ) {
+    return "Please check the source details and try again.";
+  }
+
+  return getKnowledgeMutationErrorMessage(
+    status,
+    payload,
+    "Unable to create the knowledge source. Please try again.",
+  );
+}
+
 export async function deleteWorkspaceKnowledge(
   workspaceId: string,
-  itemId: string,
+  itemId: number,
 ): Promise<void> {
-  const store = getOrCreateStore(workspaceId);
-  const index = store.findIndex((i) => i.id === itemId);
+  const res = await knowledgeFetch(
+    workspaceId,
+    `/${encodeURIComponent(String(itemId))}`,
+    { method: "DELETE" },
+  );
 
-  if (index === -1) {
-    throw new KnowledgeApiError(
-      `Knowledge item with id "${itemId}" not found.`,
-      "NOT_FOUND",
-      404,
+  if (res.ok) {
+    return;
+  }
+
+  const payload = (await res
+    .json()
+    .catch(() => null)) as KnowledgeApiErrorPayload | null;
+
+  throw new Error(
+    getKnowledgeMutationErrorMessage(
+      res.status,
+      payload,
+      "Unable to remove the knowledge source. Please try again.",
+    ),
+  );
+}
+
+export async function retryKnowledgeProcessing(
+  workspaceId: string,
+  sourceId: number,
+): Promise<KnowledgeItem> {
+  const res = await knowledgeFetch(
+    workspaceId,
+    `/${encodeURIComponent(String(sourceId))}/retry`,
+    { method: "POST" },
+  );
+
+  if (!res.ok) {
+    const payload = (await res
+      .json()
+      .catch(() => null)) as KnowledgeApiErrorPayload | null;
+
+    throw new Error(
+      getKnowledgeMutationErrorMessage(
+        res.status,
+        payload,
+        "Unable to retry processing. Please try again.",
+        { sourceNotFailed: true },
+      ),
     );
   }
 
-  store.splice(index, 1);
+  const parsed = knowledgeItemResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected knowledge response.");
+  }
+
+  return parsed.data.data;
+}
+
+export async function createWorkspaceKnowledge(
+  workspaceId: string,
+  input: CreateKnowledgeInput,
+): Promise<KnowledgeItem> {
+  const headers: Record<string, string> = {};
+  let body: BodyInit;
+
+  if (input.type === "url") {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify({
+      name: input.name,
+      description: input.description,
+      url: input.url,
+      type: "url",
+    });
+  } else {
+    const formData = new FormData();
+    const description = input.description?.trim();
+
+    formData.append("file", input.file);
+    formData.append("name", input.name);
+
+    if (description) {
+      formData.append("description", description);
+    }
+
+    formData.append("type", getFileKnowledgeType(input.file));
+
+    body = formData;
+  }
+
+  const res = await knowledgeFetch(workspaceId, "", {
+    method: "POST",
+    headers,
+    body,
+  });
+
+  if (!res.ok) {
+    const payload = (await res
+      .json()
+      .catch(() => null)) as KnowledgeApiErrorPayload | null;
+
+    throw new Error(getKnowledgeCreateErrorMessage(res.status, payload));
+  }
+
+  const parsed = knowledgeItemResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected knowledge response.");
+  }
+
+  return parsed.data.data;
 }

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListPageSkeleton } from "@/components/common";
 import { AgentsView } from "@/features/agents/components";
 import { getAgents } from "@/features/agents/service";
 import type { Agent, PaginationMeta } from "@/features/agents/types";
@@ -69,7 +70,7 @@ export default function AgentsPage({
   searchParams,
 }: AgentsPageProps) {
   return (
-    <Suspense fallback={<div className="space-y-6 max-w-6xl animate-pulse" />}>
+    <Suspense fallback={<ListPageSkeleton />}>
       <AgentsContent params={params} searchParams={searchParams} />
     </Suspense>
   );

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Skeleton } from "@/components/common";
 import { SignOutButton } from "@/features/auth/components";
 import { getWorkspacePath } from "../constants";
 import { WorkspaceSwitcher } from "./workspace-switcher";
@@ -58,17 +59,20 @@ export function WorkspaceSidebarFallback() {
 
         {/* Workspace Button Placeholder */}
         <div className="px-3 pt-3 pb-2">
-          <div className="w-full h-12 rounded-xl bg-neutral-900 border border-secondary-50/20 animate-pulse" />
+          <Skeleton
+            tone="dark"
+            className="h-12 w-full border border-secondary-50/20"
+          />
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-5 sidebar-scroll">
         <div className="space-y-2">
-          <div className="h-3 w-16 bg-neutral-800 rounded animate-pulse" />
+          <Skeleton tone="dark" className="h-3 w-16" />
           <div className="space-y-1">
-            <div className="h-10 w-full bg-neutral-900/60 rounded-xl animate-pulse" />
-            <div className="h-10 w-full bg-neutral-900/60 rounded-xl animate-pulse" />
-            <div className="h-10 w-full bg-neutral-900/60 rounded-xl animate-pulse" />
+            <Skeleton tone="dark" className="h-10 w-full" />
+            <Skeleton tone="dark" className="h-10 w-full" />
+            <Skeleton tone="dark" className="h-10 w-full" />
           </div>
         </div>
       </div>
