@@ -40,61 +40,18 @@ export interface KnowledgeQueryParams {
 
 export type CreateKnowledgeInput =
   | {
-      kind: 'file';
+      type: 'file';
       name: string;
       description?: string;
       file: File;
     }
   | {
-      kind: 'website';
+      type: 'url';
       name: string;
       description?: string;
       url: string;
     };
 
-export type KnowledgeErrorCode =
-  | 'DUPLICATE_SOURCE'
-  | 'VALIDATION_ERROR'
-  | 'PAYLOAD_TOO_LARGE'
-  | 'UPSTREAM_UNAVAILABLE'
-  | 'UPSTREAM_INVALID_RESPONSE'
-  | 'SOURCE_NOT_FAILED'
-  | 'NOT_FOUND';
-
-export interface KnowledgeApiErrorDetails {
-  sourceId?: number;
-  name?: string;
-  availability?: KnowledgeAvailability;
-  service?: 'storage' | 'ai_service';
-  [key: string]: unknown;
-}
-
-export class KnowledgeApiError extends Error {
-  readonly code: KnowledgeErrorCode;
-  readonly status: number;
-  readonly details?: KnowledgeApiErrorDetails;
-
-  constructor(
-    message: string,
-    code: KnowledgeErrorCode,
-    status: number,
-    details?: KnowledgeApiErrorDetails,
-    cause?: unknown
-  ) {
-    super(message, cause !== undefined ? { cause } : undefined);
-    this.name = 'KnowledgeApiError';
-    this.code = code;
-    this.status = status;
-    this.details = details;
-    Object.setPrototypeOf(this, KnowledgeApiError.prototype);
-  }
-}
-
 export type KnowledgeActionResult<T> =
   | { ok: true; data: T }
-  | {
-      ok: false;
-      error: string;
-      code?: KnowledgeErrorCode;
-      details?: KnowledgeApiErrorDetails;
-    };
+  | { ok: false; error: string };

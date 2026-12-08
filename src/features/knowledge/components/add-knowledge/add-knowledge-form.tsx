@@ -308,7 +308,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           return;
         }
         payload = {
-          kind: "file",
+          type: "file",
           name: data.name.trim(),
           description: data.description?.trim() || undefined,
           file: data.file,
@@ -322,7 +322,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           return;
         }
         payload = {
-          kind: "website",
+          type: "url",
           name: data.name.trim(),
           description: data.description?.trim() || undefined,
           url: normalizeUrl(data.url),
@@ -332,41 +332,6 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
       const result = await createKnowledgeAction(workspaceId, payload);
 
       if (!result.ok) {
-        if (result.code === "DUPLICATE_SOURCE") {
-          const existingName = result.details?.name || data.name;
-          const existingStatus = result.details?.availability || "ready";
-          const displayStatus =
-            existingStatus.charAt(0).toUpperCase() + existingStatus.slice(1);
-
-          setToast({
-            title: "Duplicate Source Detected",
-            message: `A source named "${existingName}" already exists with status "${displayStatus}".`,
-          });
-
-          setError("name", {
-            type: "manual",
-            message: `"${existingName}" already exists in this workspace. Please choose a different name.`,
-          });
-          return;
-        }
-
-        if (result.code === "PAYLOAD_TOO_LARGE") {
-          setCurrentStep(2);
-          setError("file", {
-            type: "manual",
-            message: result.error || "File size must not exceed 10MB.",
-          });
-          return;
-        }
-
-        if (result.code === "VALIDATION_ERROR") {
-          setError("name", {
-            type: "manual",
-            message: result.error,
-          });
-          return;
-        }
-
         setToast({
           title: "Submission Error",
           message: result.error,

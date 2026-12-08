@@ -1,22 +1,48 @@
 import "server-only";
 
-import { KnowledgeApiError } from "./types";
+import { getAuthCookie } from "@/features/auth/session.server";
 import type {
   CreateKnowledgeInput,
   KnowledgeItem,
   KnowledgeQueryParams,
 } from "./types";
 
-/**
- * Temporary server-side service boundary until the authenticated Knowledge API
- * is wired.
- *
- * The signature already mirrors
- * `GET /workspaces/{workspaceId}/knowledge?page=&limit=&search=&type=&status=`
- * while returning an empty collection. This keeps the list page and the Agent
- * Knowledge step in their designed empty state without falling back to mock
- * records.
- */
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  process.env.WORKSPACES_API_URL ||
+  ""
+).replace(/\/+$/, "");
+
+function getKnowledgeUrl(workspaceId: string): string {
+  return `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/knowledge`;
+}
+
+type FileKnowledgeType = "pdf" | "docx" | "txt";
+
+function getFileKnowledgeType(file: File): FileKnowledgeType {
+  const mimeType = file.type.toLowerCase();
+  const fileName = file.name.toLowerCase();
+
+  if (mimeType === "application/pdf" || fileName.endsWith(".pdf")) {
+    return "pdf";
+  }
+
+  if (
+    mimeType ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    fileName.endsWith(".docx")
+  ) {
+    return "docx";
+  }
+
+  if (mimeType === "text/plain" || fileName.endsWith(".txt")) {
+    return "txt";
+  }
+
+  throw new Error("Unsupported file type. Upload a PDF, DOCX, or TXT file.");
+}
+
+/** Temporary stub until the Knowledge list API is wired. */
 export async function getWorkspaceKnowledge(
   workspaceId: string,
   params: KnowledgeQueryParams = {},
@@ -27,56 +53,72 @@ export async function getWorkspaceKnowledge(
   return [];
 }
 
-function throwNotConnected(): never {
-  throw new KnowledgeApiError(
-    "Knowledge service is not connected yet. Please try again once the API is available.",
-    "UPSTREAM_UNAVAILABLE",
-    503,
-  );
-}
-
-/**
- * Create a new knowledge source in a workspace.
- *
- * TODO: Replace with an authenticated POST /knowledge request once the
- * Knowledge API client is in place.
- */
 export async function createWorkspaceKnowledge(
   workspaceId: string,
   input: CreateKnowledgeInput,
 ): Promise<KnowledgeItem> {
-  void workspaceId;
-  void input;
+  const token = (await getAuthCookie())?.trim();
 
-  throwNotConnected();
-}
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
 
-/**
- * Retry processing a failed knowledge source.
- *
- * TODO: Replace with POST /knowledge/{sourceId}/retry.
- */
-export async function retryKnowledgeProcessing(
-  workspaceId: string,
-  itemId: number,
-): Promise<KnowledgeItem> {
-  void workspaceId;
-  void itemId;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
 
-  throwNotConnected();
-}
+  let body: BodyInit;
 
-/**
- * Remove a knowledge source from a workspace.
- *
- * TODO: Replace with DELETE /knowledge/{sourceId}.
- */
-export async function deleteWorkspaceKnowledge(
-  workspaceId: string,
-  itemId: number,
-): Promise<void> {
-  void workspaceId;
-  void itemId;
+  if (input.type === "url") {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify({
+      name: input.name,
+      description: input.description,
+      url: input.url,
+      type: "url",
+    });
+  } else {
+    const formData = new FormData();
+    const description = input.description?.trim();
 
-  throwNotConnected();
+    formData.append("file", input.file);
+    formData.append("name", input.name);
+
+    if (description) {
+      formData.append("description", description);
+    }
+
+    formData.append("type", getFileKnowledgeType(input.file));
+
+    body = formData;
+  }
+
+  try {
+    const res = await fetch(getKnowledgeUrl(workspaceId), {
+      method: "POST",
+      headers,
+      body,
+    });
+
+    if (!res.ok) {
+      // Read the backend error message when available.
+      const errorData = await res.json().catch(() => null);
+
+      const backendMessage =
+        errorData?.error?.message ||
+        errorData?.error?.code ||
+        errorData?.message;
+
+      throw new Error(backendMessage || "Failed to create knowledge source.");
+    }
+
+    // The API responds with 202 and returns the created item.
+    const payload = (await res.json()) as { data: KnowledgeItem };
+    return payload.data;
+  } catch (error) {
+    if (error instanceof Error) {
+      throw error;
+    }
+    throw new Error("Failed to create knowledge source.");
+  }
 }
