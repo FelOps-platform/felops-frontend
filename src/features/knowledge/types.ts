@@ -13,8 +13,8 @@ export interface AssignedAgent {
  * Knowledge source summary returned by
  * `GET /workspaces/{workspaceId}/knowledge`.
  *
- * `url`, `errorMessage`, and `assignedAgents` are only populated by the source
- * detail endpoint and stay optional until detail loading is wired.
+ * `url`, `errorMessage`, and `assignedAgents` are not part of the list
+ * response; they are only returned by the source detail endpoint.
  */
 export interface KnowledgeItem {
   id: number;
@@ -28,6 +28,18 @@ export interface KnowledgeItem {
   url?: string | null;
   errorMessage?: string | null;
   assignedAgents?: AssignedAgent[];
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedKnowledge {
+  data: KnowledgeItem[];
+  meta: PaginationMeta;
 }
 
 export interface KnowledgeQueryParams {

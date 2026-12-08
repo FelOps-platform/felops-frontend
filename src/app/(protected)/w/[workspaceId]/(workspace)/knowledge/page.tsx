@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { ListPageSkeleton } from "@/components/common";
-import { getKnowledgeAction } from "@/features/knowledge/actions";
 import { KnowledgeView } from "@/features/knowledge/components";
+import { getWorkspaceKnowledge } from "@/features/knowledge/service";
 import type {
   KnowledgeAvailability,
   KnowledgeItem,
   KnowledgeQueryParams,
   KnowledgeType,
+  PaginationMeta,
 } from "@/features/knowledge/types";
 
 interface KnowledgePageProps {
@@ -77,22 +78,32 @@ async function KnowledgeContent({ params, searchParams }: KnowledgePageProps) {
   };
 
   let items: KnowledgeItem[] = [];
+  let meta: PaginationMeta = {
+    page: query.page ?? DEFAULT_PAGE,
+    limit: query.limit ?? DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 0,
+  };
   let errorMessage: string | null = null;
 
-  const result = await getKnowledgeAction(workspaceId, query);
-
-  if (result.ok) {
+  try {
+    const result = await getWorkspaceKnowledge(workspaceId, query);
     items = result.data;
-  } else {
-    errorMessage = result.error;
+    meta = result.meta;
+  } catch (error) {
+    errorMessage =
+      error instanceof Error && error.message
+        ? error.message
+        : "Unable to load Knowledge sources right now. Please try again.";
   }
 
   return (
     <KnowledgeView
       workspaceId={workspaceId}
-      initialItems={items}
-      initialError={errorMessage}
+      data={items}
+      meta={meta}
       query={query}
+      errorMessage={errorMessage}
     />
   );
 }

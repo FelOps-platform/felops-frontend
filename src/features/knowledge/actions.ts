@@ -1,6 +1,10 @@
 "use server";
 
-import { createWorkspaceKnowledge, getWorkspaceKnowledge } from "./service";
+import {
+  createWorkspaceKnowledge,
+  deleteWorkspaceKnowledge,
+  getWorkspaceKnowledge,
+} from "./service";
 import type {
   CreateKnowledgeInput,
   KnowledgeActionResult,
@@ -19,7 +23,7 @@ export async function getKnowledgeAction(
   params: KnowledgeQueryParams = {},
 ): Promise<KnowledgeActionResult<KnowledgeItem[]>> {
   try {
-    const data = await getWorkspaceKnowledge(workspaceId, params);
+    const { data } = await getWorkspaceKnowledge(workspaceId, params);
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: getErrorMessage(error) };
@@ -55,11 +59,10 @@ export async function deleteKnowledgeAction(
   workspaceId: string,
   itemId: number,
 ): Promise<KnowledgeActionResult<null>> {
-  void workspaceId;
-  void itemId;
-
-  return {
-    ok: false,
-    error: "Removing knowledge sources is not available yet.",
-  };
+  try {
+    await deleteWorkspaceKnowledge(workspaceId, itemId);
+    return { ok: true, data: null };
+  } catch (error) {
+    return { ok: false, error: getErrorMessage(error) };
+  }
 }

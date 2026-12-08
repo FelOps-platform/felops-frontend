@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Database,
   Plus,
   SearchX,
@@ -13,15 +15,12 @@ import {
 } from "lucide-react";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import { EmptyState, ErrorState } from "@/components/common";
-import {
-  deleteKnowledgeAction,
-  getKnowledgeAction,
-  retryKnowledgeAction,
-} from "../actions";
+import { deleteKnowledgeAction, retryKnowledgeAction } from "../actions";
 import type {
   KnowledgeItem,
   KnowledgeQueryParams,
   KnowledgeType,
+  PaginationMeta,
 } from "../types";
 import { KnowledgeTable } from "./knowledge-table";
 import { KnowledgeToolbar } from "./knowledge-toolbar";
@@ -31,12 +30,14 @@ import { useKnowledgePolling } from "../hooks/use-knowledge-polling";
 
 const KNOWLEDGE_TYPES: KnowledgeType[] = ["pdf", "docx", "txt", "url"];
 const SEARCH_DEBOUNCE_MS = 350;
+const DEFAULT_LIMIT = 20;
 
 interface KnowledgeViewProps {
   workspaceId: string;
-  initialItems: KnowledgeItem[];
-  initialError?: string | null;
+  data: KnowledgeItem[];
+  meta: PaginationMeta;
   query: KnowledgeQueryParams;
+  errorMessage?: string | null;
 }
 
 interface ToastNotification {
@@ -47,30 +48,23 @@ interface ToastNotification {
 
 export function KnowledgeView({
   workspaceId,
-  initialItems,
-  initialError = null,
+  data,
+  meta,
   query,
+  errorMessage = null,
 }: KnowledgeViewProps) {
   const router = useRouter();
   const pathname = usePathname();
   const workspacePath = getWorkspacePath(workspaceId);
 
-  // Data comes from the server page; keep a local copy for polling and
-  // optimistic mutations, resyncing whenever the server sends fresh props.
-  const [items, setItems] = useState(initialItems);
-  const [syncedItems, setSyncedItems] = useState(initialItems);
+  // Data comes from the server page; keep a local copy for optimistic
+  // mutations, resyncing whenever the server sends fresh props.
+  const [items, setItems] = useState(data);
+  const [syncedItems, setSyncedItems] = useState(data);
 
-  if (syncedItems !== initialItems) {
-    setSyncedItems(initialItems);
-    setItems(initialItems);
-  }
-
-  const [errorMessage, setErrorMessage] = useState<string | null>(initialError);
-  const [syncedError, setSyncedError] = useState(initialError);
-
-  if (syncedError !== initialError) {
-    setSyncedError(initialError);
-    setErrorMessage(initialError);
+  if (syncedItems !== data) {
+    setSyncedItems(data);
+    setItems(data);
   }
 
   const initialSearch = query.search ?? "";
@@ -145,43 +139,11 @@ export function KnowledgeView({
     return () => window.clearTimeout(timer);
   }, [searchInput, initialSearch, replaceParams]);
 
-  const loadData = useCallback(
-    async (silent = false) => {
-      const result = await getKnowledgeAction(workspaceId, {
-        page: query.page,
-        limit: query.limit,
-        search: query.search,
-        type: query.type,
-        status: query.status,
-      });
-
-      if (result.ok) {
-        setItems(result.data);
-        setErrorMessage(null);
-        return;
-      }
-
-      if (silent) {
-        addToast("error", result.error);
-      } else {
-        setErrorMessage(result.error);
-      }
-    },
-    [
-      workspaceId,
-      query.page,
-      query.limit,
-      query.search,
-      query.type,
-      query.status,
-      addToast,
-    ],
-  );
-
-  // Background polling for items in "processing" state (pauses when hidden)
+  // Background polling for items in "processing" state (pauses when hidden).
+  // Refreshing the Server Component keeps a single source of truth.
   useKnowledgePolling({
     items,
-    onPoll: () => loadData(true),
+    onPoll: () => router.refresh(),
     intervalMs: 4000,
   });
 
@@ -193,6 +155,21 @@ export function KnowledgeView({
   const hasActiveFilters = Boolean(
     query.search || query.type || query.status,
   );
+
+  const pageHref = (page: number) => {
+    const params = new URLSearchParams();
+
+    if (query.search) params.set("search", query.search);
+    if (query.type) params.set("type", query.type);
+    if (query.status) params.set("status", query.status);
+    if (query.limit && query.limit !== DEFAULT_LIMIT) {
+      params.set("limit", String(query.limit));
+    }
+    if (page > 1) params.set("page", String(page));
+
+    const nextQuery = params.toString();
+    return nextQuery ? `${pathname}?${nextQuery}` : pathname;
+  };
 
   // Optimistic Remove with State Rollback
   const handleRemoveItem = async (id?: number) => {
@@ -331,7 +308,7 @@ export function KnowledgeView({
           title="Failed to Load Knowledge Sources"
           description={errorMessage}
           retryLabel="Retry Connection"
-          onRetry={() => loadData(false)}
+          onRetry={() => router.refresh()}
         />
       ) : (
         <div className="space-y-4">
@@ -372,11 +349,60 @@ export function KnowledgeView({
             )
           ) : (
             /* STATE 3: SUCCESS STATE */
-            <KnowledgeTable
-              items={items}
-              onOpenAvailability={(item) => openAvailabilityModal(item.id)}
-              onOpenRemove={(item) => openRemoveModal(item.id)}
-            />
+            <div className="space-y-4">
+              <KnowledgeTable
+                items={items}
+                onOpenAvailability={(item) => openAvailabilityModal(item.id)}
+                onOpenRemove={(item) => openRemoveModal(item.id)}
+              />
+
+              {meta.totalPages > 1 ? (
+                <nav
+                  aria-label="Knowledge pagination"
+                  className="flex items-center justify-between gap-3 border-t border-secondary-50/10 pt-5"
+                >
+                  {meta.page > 1 ? (
+                    <Link
+                      href={pageHref(meta.page - 1)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2 text-xs font-semibold text-secondary-50 transition-colors hover:border-secondary-50/30 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Previous</span>
+                    </Link>
+                  ) : (
+                    <span
+                      aria-disabled="true"
+                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/10 px-4 py-2 text-xs font-semibold text-neutral-500 opacity-60"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Previous</span>
+                    </span>
+                  )}
+
+                  <span className="text-xs text-neutral-400">
+                    Page {meta.page} of {meta.totalPages}
+                  </span>
+
+                  {meta.page < meta.totalPages ? (
+                    <Link
+                      href={pageHref(meta.page + 1)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2 text-xs font-semibold text-secondary-50 transition-colors hover:border-secondary-50/30 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  ) : (
+                    <span
+                      aria-disabled="true"
+                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/10 px-4 py-2 text-xs font-semibold text-neutral-500 opacity-60"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  )}
+                </nav>
+              ) : null}
+            </div>
           )}
         </div>
       )}

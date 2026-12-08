@@ -1,10 +1,12 @@
 import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
+import { knowledgeListResponseSchema } from "./schema";
 import type {
   CreateKnowledgeInput,
   KnowledgeItem,
   KnowledgeQueryParams,
+  PaginatedKnowledge,
 } from "./types";
 
 const API_URL = (
@@ -42,15 +44,163 @@ function getFileKnowledgeType(file: File): FileKnowledgeType {
   throw new Error("Unsupported file type. Upload a PDF, DOCX, or TXT file.");
 }
 
-/** Temporary stub until the Knowledge list API is wired. */
+const KNOWLEDGE_PAGE_LIMIT = 20;
+
 export async function getWorkspaceKnowledge(
   workspaceId: string,
   params: KnowledgeQueryParams = {},
-): Promise<KnowledgeItem[]> {
-  void workspaceId;
-  void params;
+): Promise<PaginatedKnowledge> {
+  if (!API_URL) {
+    throw new Error("Knowledge service is not configured.");
+  }
 
-  return [];
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const query = new URLSearchParams({
+    page: String(params.page ?? 1),
+    limit: String(params.limit ?? KNOWLEDGE_PAGE_LIMIT),
+  });
+
+  const search = params.search?.trim();
+
+  if (search) {
+    query.set("search", search);
+  }
+
+  if (params.type) {
+    query.set("type", params.type);
+  }
+
+  if (params.status) {
+    query.set("status", params.status);
+  }
+
+  let res: Response;
+
+  try {
+    res = await fetch(`${getKnowledgeUrl(workspaceId)}?${query.toString()}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
+    );
+  }
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (res.status === 404) {
+      throw new Error(
+        "This workspace could not be found. Please refresh the page and try again.",
+      );
+    }
+
+    if (res.status === 422) {
+      throw new Error(
+        "Some filters are invalid. Please reset them and try again.",
+      );
+    }
+
+    throw new Error("Unable to load knowledge sources. Please try again.");
+  }
+
+  const parsed = knowledgeListResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected knowledge response.");
+  }
+
+  return parsed.data;
+}
+
+interface KnowledgeApiErrorPayload {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: Array<{ resource?: string }>;
+  };
+}
+
+function getDeleteKnowledgeErrorMessage(
+  status: number,
+  payload: KnowledgeApiErrorPayload | null,
+): string {
+  const code = payload?.error?.code;
+  const resource = payload?.error?.details?.find((detail) => detail?.resource)
+    ?.resource;
+
+  if (status === 401 || code === "UNAUTHENTICATED") {
+    return "Your session has expired. Please sign in again.";
+  }
+
+  if (status === 404 || code === "NOT_FOUND") {
+    return resource === "knowledge_source"
+      ? "This knowledge source could not be found. It may have already been removed."
+      : "This workspace could not be found. Please refresh the page and try again.";
+  }
+
+  if (
+    status === 502 ||
+    status === 503 ||
+    code === "UPSTREAM_UNAVAILABLE" ||
+    code === "UPSTREAM_INVALID_RESPONSE"
+  ) {
+    return "The knowledge service is unavailable right now. Please try again in a moment.";
+  }
+
+  return "Unable to remove the knowledge source. Please try again.";
+}
+
+export async function deleteWorkspaceKnowledge(
+  workspaceId: string,
+  itemId: number,
+): Promise<void> {
+  if (!API_URL) {
+    throw new Error("Knowledge service is not configured.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  let res: Response;
+
+  try {
+    res = await fetch(
+      `${getKnowledgeUrl(workspaceId)}/${encodeURIComponent(String(itemId))}`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      },
+    );
+  } catch {
+    throw new Error(
+      "Unable to reach the server. Please check your connection and try again.",
+    );
+  }
+
+  if (res.ok) {
+    return;
+  }
+
+  const payload = (await res
+    .json()
+    .catch(() => null)) as KnowledgeApiErrorPayload | null;
+
+  throw new Error(getDeleteKnowledgeErrorMessage(res.status, payload));
 }
 
 export async function createWorkspaceKnowledge(

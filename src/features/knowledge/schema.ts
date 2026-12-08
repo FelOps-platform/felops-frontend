@@ -97,3 +97,16 @@ export const knowledgeItemSchema = z.object({
   errorMessage: z.string().nullable().optional(),
   assignedAgents: z.array(assignedAgentSchema).optional(),
 });
+
+export const knowledgePaginationMetaSchema = z.object({
+  page: z.coerce.number().int().positive(),
+  limit: z.coerce.number().int().positive(),
+  total: z.coerce.number().int().nonnegative(),
+  totalPages: z.coerce.number().int().nonnegative(),
+});
+
+/** Response shape of `GET /workspaces/{workspaceId}/knowledge`. */
+export const knowledgeListResponseSchema = z.object({
+  data: z.array(knowledgeItemSchema),
+  meta: knowledgePaginationMetaSchema,
+});
