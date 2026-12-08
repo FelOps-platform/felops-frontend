@@ -1,6 +1,13 @@
 import { Suspense } from "react";
 import { ListPageSkeleton } from "@/components/common";
 import { KnowledgeView } from "@/features/knowledge/components";
+import {
+  DEFAULT_LIMIT,
+  KNOWLEDGE_AVAILABILITIES,
+  KNOWLEDGE_TYPES,
+  MAX_LIMIT,
+  MAX_SEARCH_LENGTH,
+} from "@/features/knowledge/constants";
 import { getWorkspaceKnowledge } from "@/features/knowledge/service";
 import type {
   KnowledgeAvailability,
@@ -16,16 +23,6 @@ interface KnowledgePageProps {
 }
 
 const DEFAULT_PAGE = 1;
-const DEFAULT_LIMIT = 20;
-const MAX_LIMIT = 100;
-const MAX_SEARCH_LENGTH = 100;
-
-const KNOWLEDGE_TYPES: KnowledgeType[] = ["pdf", "docx", "txt", "url"];
-const KNOWLEDGE_AVAILABILITIES: KnowledgeAvailability[] = [
-  "ready",
-  "processing",
-  "failed",
-];
 
 function getParam(value?: string | string[]): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -69,6 +66,8 @@ async function KnowledgeContent({ params, searchParams }: KnowledgePageProps) {
   const { workspaceId } = await params;
   const search = await searchParams;
 
+  const created = getParam(search.created) === "1";
+
   const query: KnowledgeQueryParams = {
     page: parsePositiveInt(search.page, DEFAULT_PAGE),
     limit: parseLimit(search.limit),
@@ -99,11 +98,13 @@ async function KnowledgeContent({ params, searchParams }: KnowledgePageProps) {
 
   return (
     <KnowledgeView
+      key={workspaceId}
       workspaceId={workspaceId}
       data={items}
       meta={meta}
       query={query}
       errorMessage={errorMessage}
+      created={created}
     />
   );
 }

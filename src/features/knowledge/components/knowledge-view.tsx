@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
 import { getWorkspacePath } from "@/features/workspaces/constants";
 import { EmptyState, ErrorState } from "@/components/common";
 import { deleteKnowledgeAction, retryKnowledgeAction } from "../actions";
+import { DEFAULT_LIMIT, KNOWLEDGE_TYPES } from "../constants";
 import type {
   KnowledgeItem,
   KnowledgeQueryParams,
@@ -25,12 +26,10 @@ import type {
 import { KnowledgeTable } from "./knowledge-table";
 import { KnowledgeToolbar } from "./knowledge-toolbar";
 import { KnowledgeActionModal } from "./KnowledgeActionModal";
-import { useKnowledgeModal } from "../hooks/use-knowledge-modal";
-import { useKnowledgePolling } from "../hooks/use-knowledge-polling";
 
-const KNOWLEDGE_TYPES: KnowledgeType[] = ["pdf", "docx", "txt", "url"];
 const SEARCH_DEBOUNCE_MS = 350;
-const DEFAULT_LIMIT = 20;
+const POLL_INTERVAL_MS = 4000;
+const TOAST_DURATION_MS = 4000;
 
 interface KnowledgeViewProps {
   workspaceId: string;
@@ -38,10 +37,15 @@ interface KnowledgeViewProps {
   meta: PaginationMeta;
   query: KnowledgeQueryParams;
   errorMessage?: string | null;
+  created?: boolean;
 }
 
+type ModalState =
+  | { status: "closed" }
+  | { status: "availability"; item: KnowledgeItem }
+  | { status: "remove"; item: KnowledgeItem };
+
 interface ToastNotification {
-  id: string;
   type: "success" | "error";
   message: string;
 }
@@ -52,6 +56,7 @@ export function KnowledgeView({
   meta,
   query,
   errorMessage = null,
+  created = false,
 }: KnowledgeViewProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -70,38 +75,70 @@ export function KnowledgeView({
   const initialSearch = query.search ?? "";
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [syncedSearch, setSyncedSearch] = useState(initialSearch);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   if (syncedSearch !== initialSearch) {
     setSyncedSearch(initialSearch);
-    setSearchInput(initialSearch);
+
+    // Do not overwrite text the user is still editing when a stale server
+    // response lands after a newer keystroke.
+    const isDirty = searchInput.trim() !== syncedSearch.trim();
+
+    if (!isSearchFocused && !isDirty) {
+      setSearchInput(initialSearch);
+    }
   }
 
-  // Toolbar, modal, and mutation states
   const [isTypeMenuOpen, setIsTypeMenuOpen] = useState(false);
-  const { modalState, openAvailabilityModal, openRemoveModal, closeModal } =
-    useKnowledgeModal();
-
+  const [modalState, setModalState] = useState<ModalState>({
+    status: "closed",
+  });
   const [isRemoving, setIsRemoving] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [toast, setToast] = useState<ToastNotification | null>(
+    created
+      ? { type: "success", message: "Knowledge source added successfully." }
+      : null,
+  );
 
-  // Toast feedback state
-  const [toasts, setToasts] = useState<ToastNotification[]>([]);
+  // Remove the one-time flag without triggering another server render.
+  useEffect(() => {
+    if (!created) return;
 
-  const addToast = useCallback(
-    (type: ToastNotification["type"], message: string) => {
-      const id = `toast_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      setToasts((prev) => [...prev, { id, type, message }]);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("created");
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [created]);
 
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4000);
-    },
+  const openAvailabilityModal = (item: KnowledgeItem) =>
+    setModalState({ status: "availability", item });
+
+  const openRemoveModal = (item: KnowledgeItem) =>
+    setModalState({ status: "remove", item });
+
+  const closeModal = useCallback(
+    () => setModalState({ status: "closed" }),
     [],
   );
 
-  const removeToast = (id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  const requestRemoveFromAvailability = () =>
+    setModalState((current) =>
+      current.status === "availability"
+        ? { status: "remove", item: current.item }
+        : current,
+    );
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = window.setTimeout(() => setToast(null), TOAST_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const replaceParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -121,10 +158,21 @@ export function KnowledgeView({
 
       if (currentPath === nextPath) return;
 
-      router.replace(nextPath, { scroll: false });
+      startTransition(() => {
+        router.replace(nextPath, { scroll: false });
+      });
     },
-    [pathname, router],
+    [pathname, router, startTransition],
   );
+
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+
+    // Clear immediately instead of waiting for the debounce timer.
+    if (!value.trim()) {
+      replaceParams({ search: null, page: null });
+    }
+  };
 
   // Debounce search so typing does not trigger a server request per keystroke.
   useEffect(() => {
@@ -139,22 +187,40 @@ export function KnowledgeView({
     return () => window.clearTimeout(timer);
   }, [searchInput, initialSearch, replaceParams]);
 
-  // Background polling for items in "processing" state (pauses when hidden).
-  // Refreshing the Server Component keeps a single source of truth.
-  useKnowledgePolling({
-    items,
-    onPoll: () => router.refresh(),
-    intervalMs: 4000,
-  });
+  // Refresh the Server Component while any source is still processing.
+  const hasProcessing = items.some(
+    (item) => item.availability === "processing",
+  );
+
+  useEffect(() => {
+    if (
+      !hasProcessing ||
+      modalState.status !== "closed" ||
+      isRemoving ||
+      isRetrying
+    ) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    }, POLL_INTERVAL_MS);
+
+    return () => window.clearInterval(interval);
+  }, [
+    hasProcessing,
+    isRemoving,
+    isRetrying,
+    modalState.status,
+    router,
+  ]);
 
   const selectedItem =
-    modalState.status !== "closed"
-      ? items.find((i) => i.id === modalState.itemId) || null
-      : null;
+    modalState.status !== "closed" ? modalState.item : null;
 
-  const hasActiveFilters = Boolean(
-    query.search || query.type || query.status,
-  );
+  const hasActiveFilters = Boolean(query.search || query.type || query.status);
 
   const pageHref = (page: number) => {
     const params = new URLSearchParams();
@@ -171,16 +237,21 @@ export function KnowledgeView({
     return nextQuery ? `${pathname}?${nextQuery}` : pathname;
   };
 
-  // Optimistic Remove with State Rollback
+  const goToPage = (page: number) => {
+    startTransition(() => {
+      router.push(pageHref(page), { scroll: false });
+    });
+  };
+
+  // Optimistic remove with state rollback.
   const handleRemoveItem = async (id?: number) => {
     const targetId =
-      id ?? (modalState.status !== "closed" ? modalState.itemId : null);
+      id ?? (modalState.status !== "closed" ? modalState.item.id : null);
     if (targetId === null) return;
 
     const previousItems = items;
-    const itemToRemove = items.find((i) => i.id === targetId);
+    const itemToRemove = items.find((item) => item.id === targetId);
 
-    // 1. Optimistic UI update
     setItems((prev) => prev.filter((item) => item.id !== targetId));
     setIsRemoving(true);
 
@@ -188,39 +259,38 @@ export function KnowledgeView({
       const result = await deleteKnowledgeAction(workspaceId, targetId);
 
       if (!result.ok) {
-        // 2. Rollback state on failure
         setItems(previousItems);
-        addToast("error", result.error);
+        setToast({ type: "error", message: result.error });
         return;
       }
 
       closeModal();
-      addToast(
-        "success",
-        `"${itemToRemove?.name || "Knowledge source"}" removed successfully.`,
-      );
-      router.refresh();
+      setToast({
+        type: "success",
+        message: `"${itemToRemove?.name || "Knowledge source"}" removed successfully.`,
+      });
+      startTransition(() => router.refresh());
     } catch {
       setItems(previousItems);
-      addToast(
-        "error",
-        "Failed to remove knowledge source. Changes have been reverted.",
-      );
+      setToast({
+        type: "error",
+        message:
+          "Failed to remove knowledge source. Changes have been reverted.",
+      });
     } finally {
       setIsRemoving(false);
     }
   };
 
-  // Optimistic Retry with State Rollback
+  // Optimistic retry with state rollback.
   const handleRetryProcessing = async (id?: number) => {
     const targetId =
-      id ?? (modalState.status !== "closed" ? modalState.itemId : null);
+      id ?? (modalState.status !== "closed" ? modalState.item.id : null);
     if (targetId === null) return;
 
     const previousItems = items;
-    const itemToRetry = items.find((i) => i.id === targetId);
+    const itemToRetry = items.find((item) => item.id === targetId);
 
-    // 1. Optimistic UI update: Set to Processing and clear error
     setItems((prev) =>
       prev.map((item) =>
         item.id === targetId
@@ -234,9 +304,8 @@ export function KnowledgeView({
       const result = await retryKnowledgeAction(workspaceId, targetId);
 
       if (!result.ok) {
-        // 2. Rollback state on failure
         setItems(previousItems);
-        addToast("error", result.error);
+        setToast({ type: "error", message: result.error });
         return;
       }
 
@@ -244,17 +313,17 @@ export function KnowledgeView({
         prev.map((item) => (item.id === targetId ? result.data : item)),
       );
       closeModal();
-      addToast(
-        "success",
-        `Processing re-queued for "${itemToRetry?.name || "source"}".`,
-      );
-      router.refresh();
+      setToast({
+        type: "success",
+        message: `Processing re-queued for "${itemToRetry?.name || "source"}".`,
+      });
+      startTransition(() => router.refresh());
     } catch {
       setItems(previousItems);
-      addToast(
-        "error",
-        "Failed to retry processing. Changes have been reverted.",
-      );
+      setToast({
+        type: "error",
+        message: "Failed to retry processing. Changes have been reverted.",
+      });
     } finally {
       setIsRetrying(false);
     }
@@ -270,6 +339,7 @@ export function KnowledgeView({
 
   const clearFilters = () => {
     setSearchInput("");
+    setIsTypeMenuOpen(false);
     replaceParams({
       search: null,
       type: null,
@@ -277,6 +347,10 @@ export function KnowledgeView({
       page: null,
     });
   };
+
+  const lastAvailablePage = Math.max(1, meta.totalPages);
+  const isPageOutOfRange =
+    items.length === 0 && meta.page > lastAvailablePage;
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -302,19 +376,20 @@ export function KnowledgeView({
         </Link>
       </div>
 
-      {/* STATE 1: ERROR STATE WITH WORKING RETRY */}
       {errorMessage ? (
         <ErrorState
           title="Failed to Load Knowledge Sources"
           description={errorMessage}
           retryLabel="Retry Connection"
-          onRetry={() => router.refresh()}
+          onRetry={() => startTransition(() => router.refresh())}
         />
       ) : (
         <div className="space-y-4">
           <KnowledgeToolbar
             searchQuery={searchInput}
-            onSearchChange={setSearchInput}
+            onSearchChange={handleSearchChange}
+            onSearchFocus={() => setIsSearchFocused(true)}
+            onSearchBlur={() => setIsSearchFocused(false)}
             selectedType={query.type ?? "all"}
             onTypeSelect={handleTypeSelect}
             categories={KNOWLEDGE_TYPES}
@@ -323,9 +398,19 @@ export function KnowledgeView({
             onCloseTypeMenu={() => setIsTypeMenuOpen(false)}
           />
 
-          {/* STATE 2: EMPTY STATE (no sources or no matches) */}
           {items.length === 0 ? (
-            hasActiveFilters ? (
+            isPageOutOfRange ? (
+              <EmptyState
+                icon={<SearchX className="h-7 w-7" aria-hidden="true" />}
+                title="This page is empty"
+                description="The page you requested no longer has any knowledge sources."
+                primaryAction={{
+                  label: `Go to page ${lastAvailablePage}`,
+                  onClick: () => goToPage(lastAvailablePage),
+                  icon: <ChevronLeft className="h-4 w-4" aria-hidden="true" />,
+                }}
+              />
+            ) : hasActiveFilters ? (
               <EmptyState
                 icon={<SearchX className="h-7 w-7" aria-hidden="true" />}
                 title="No knowledge sources found"
@@ -348,12 +433,16 @@ export function KnowledgeView({
               />
             )
           ) : (
-            /* STATE 3: SUCCESS STATE */
-            <div className="space-y-4">
+            <div
+              className={`space-y-4 transition-opacity ${
+                isPending ? "pointer-events-none opacity-60" : ""
+              }`}
+              aria-busy={isPending}
+            >
               <KnowledgeTable
                 items={items}
-                onOpenAvailability={(item) => openAvailabilityModal(item.id)}
-                onOpenRemove={(item) => openRemoveModal(item.id)}
+                onOpenAvailability={openAvailabilityModal}
+                onOpenRemove={openRemoveModal}
               />
 
               {meta.totalPages > 1 ? (
@@ -362,13 +451,14 @@ export function KnowledgeView({
                   className="flex items-center justify-between gap-3 border-t border-secondary-50/10 pt-5"
                 >
                   {meta.page > 1 ? (
-                    <Link
-                      href={pageHref(meta.page - 1)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2 text-xs font-semibold text-secondary-50 transition-colors hover:border-secondary-50/30 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+                    <button
+                      type="button"
+                      onClick={() => goToPage(meta.page - 1)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2 text-xs font-semibold text-secondary-50 transition-colors hover:border-secondary-50/30 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 cursor-pointer"
                     >
                       <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                       <span>Previous</span>
-                    </Link>
+                    </button>
                   ) : (
                     <span
                       aria-disabled="true"
@@ -384,13 +474,14 @@ export function KnowledgeView({
                   </span>
 
                   {meta.page < meta.totalPages ? (
-                    <Link
-                      href={pageHref(meta.page + 1)}
-                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2 text-xs font-semibold text-secondary-50 transition-colors hover:border-secondary-50/30 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500"
+                    <button
+                      type="button"
+                      onClick={() => goToPage(meta.page + 1)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-secondary-50/15 bg-neutral-900/60 px-4 py-2 text-xs font-semibold text-secondary-50 transition-colors hover:border-secondary-50/30 hover:bg-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 cursor-pointer"
                     >
                       <span>Next</span>
                       <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
+                    </button>
                   ) : (
                     <span
                       aria-disabled="true"
@@ -407,54 +498,50 @@ export function KnowledgeView({
         </div>
       )}
 
-      {/* Action Dialog (Discriminated union: availability vs remove) */}
       <KnowledgeActionModal
+        workspaceId={workspaceId}
         isOpen={modalState.status !== "closed"}
         mode={modalState.status === "remove" ? "remove" : "availability"}
         item={selectedItem}
         onClose={closeModal}
+        onRequestRemove={requestRemoveFromAvailability}
         onRemoveSource={handleRemoveItem}
         onRetryProcessing={handleRetryProcessing}
         isRemoving={isRemoving}
         isRetrying={isRetrying}
       />
 
-      {/* Toast Notifications */}
-      {toasts.length > 0 && (
+      {toast ? (
         <div
-          aria-live="polite"
-          aria-atomic="true"
-          className="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"
+          role={toast.type === "error" ? "alert" : "status"}
+          className="fixed top-5 right-5 z-50 max-w-sm"
         >
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`pointer-events-auto p-3.5 rounded-xl border text-xs sm:text-sm shadow-xl flex items-start gap-2.5 animate-in slide-in-from-bottom-2 duration-150 ${
-                toast.type === "error"
-                  ? "bg-wrong-50 border-wrong-200 text-wrong-950"
-                  : "bg-right-50 border-right-200 text-right-950"
-              }`}
-            >
-              <div className="shrink-0 mt-0.5">
-                {toast.type === "error" ? (
-                  <AlertCircle className="w-4 h-4 text-wrong-600" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-right-600" />
-                )}
-              </div>
-              <div className="flex-1 leading-snug">{toast.message}</div>
-              <button
-                type="button"
-                onClick={() => removeToast(toast.id)}
-                aria-label="Dismiss notification"
-                className="shrink-0 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer rounded"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+          <div
+            className={`p-3.5 rounded-xl border text-xs sm:text-sm shadow-xl flex items-start gap-2.5 animate-in slide-in-from-bottom-2 duration-150 ${
+              toast.type === "error"
+                ? "bg-wrong-50 border-wrong-200 text-wrong-950"
+                : "bg-right-50 border-right-200 text-right-950"
+            }`}
+          >
+            <div className="shrink-0 mt-0.5">
+              {toast.type === "error" ? (
+                <AlertCircle className="w-4 h-4 text-wrong-600" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-right-600" />
+              )}
             </div>
-          ))}
+            <div className="flex-1 leading-snug">{toast.message}</div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+              className="shrink-0 text-neutral-400 hover:text-neutral-700 p-0.5 cursor-pointer rounded"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -16,6 +16,7 @@ export interface StepperProgressProps {
   orientation?: "horizontal" | "vertical";
   className?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }
 
 export function StepperProgress({
@@ -25,6 +26,7 @@ export function StepperProgress({
   orientation = "horizontal",
   className = "",
   ariaLabel = "Progress",
+  disabled = false,
 }: StepperProgressProps) {
   const normalizedSteps: StepItem[] = Array.isArray(steps)
     ? steps
@@ -48,7 +50,7 @@ export function StepperProgress({
               onClick={() => {
                 if (isClickable) onStepClick(step.id);
               }}
-              disabled={!isClickable}
+              disabled={!isClickable || disabled}
               aria-current={isCurrent ? "step" : undefined}
               className={`relative flex items-center gap-3.5 p-3 rounded-2xl transition-all text-left select-none w-full ${
                 isClickable
@@ -132,7 +134,7 @@ export function StepperProgress({
                 onClick={() => {
                   if (isClickable) onStepClick(step.id);
                 }}
-                disabled={!isClickable}
+                disabled={!isClickable || disabled}
                 aria-current={isCurrent ? "step" : undefined}
                 className={`w-7 h-7 rounded-full flex items-center justify-center font-semibold text-xs shrink-0 transition-all select-none ${
                   isClickable

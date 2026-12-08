@@ -8,7 +8,7 @@ interface NewKnowledgePageProps {
 
 async function NewKnowledgeContent({ params }: NewKnowledgePageProps) {
   const { workspaceId } = await params;
-  return <AddKnowledgeForm workspaceId={workspaceId} />;
+  return <AddKnowledgeForm key={workspaceId} workspaceId={workspaceId} />;
 }
 
 export default function NewKnowledgePage({ params }: NewKnowledgePageProps) {

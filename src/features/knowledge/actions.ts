@@ -4,11 +4,14 @@ import {
   createWorkspaceKnowledge,
   deleteWorkspaceKnowledge,
   getWorkspaceKnowledge,
+  getWorkspaceKnowledgeDetail,
+  retryKnowledgeProcessing,
 } from "./service";
 import type {
   CreateKnowledgeInput,
   KnowledgeActionResult,
   KnowledgeItem,
+  KnowledgeItemDetail,
   KnowledgeQueryParams,
 } from "./types";
 
@@ -24,6 +27,18 @@ export async function getKnowledgeAction(
 ): Promise<KnowledgeActionResult<KnowledgeItem[]>> {
   try {
     const { data } = await getWorkspaceKnowledge(workspaceId, params);
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: getErrorMessage(error) };
+  }
+}
+
+export async function getKnowledgeDetailAction(
+  workspaceId: string,
+  sourceId: number,
+): Promise<KnowledgeActionResult<KnowledgeItemDetail>> {
+  try {
+    const data = await getWorkspaceKnowledgeDetail(workspaceId, sourceId);
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: getErrorMessage(error) };
@@ -46,13 +61,12 @@ export async function retryKnowledgeAction(
   workspaceId: string,
   itemId: number,
 ): Promise<KnowledgeActionResult<KnowledgeItem>> {
-  void workspaceId;
-  void itemId;
-
-  return {
-    ok: false,
-    error: "Retrying knowledge sources is not available yet.",
-  };
+  try {
+    const data = await retryKnowledgeProcessing(workspaceId, itemId);
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: getErrorMessage(error) };
+  }
 }
 
 export async function deleteKnowledgeAction(

@@ -15,6 +15,7 @@ import { createKnowledgeAction } from "../../actions";
 import {
   addKnowledgeSchema,
   ALLOWED_MIME_TYPES,
+  isValidKnowledgeUrl,
   MAX_FILE_SIZE,
   normalizeUrl,
 } from "../../schema";
@@ -47,6 +48,30 @@ const STEP_SUBTITLES: Record<number, string> = {
   3: "Source Information",
 };
 
+const INVALID_URL_MESSAGE =
+  "Please enter a valid website URL (e.g. https://example.com)";
+
+function getFileValidationError(file: File): string | null {
+  const isMimeValid =
+    ALLOWED_MIME_TYPES.includes(
+      file.type as (typeof ALLOWED_MIME_TYPES)[number],
+    ) || /\.(pdf|docx|txt)$/i.test(file.name);
+
+  if (!isMimeValid) {
+    return "Supported file types: PDF, DOCX, TXT";
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return "File size must not exceed 10MB";
+  }
+
+  return null;
+}
+
+function getUrlValidationError(rawUrl: string): string | null {
+  return isValidKnowledgeUrl(rawUrl) ? null : INVALID_URL_MESSAGE;
+}
+
 export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
   const router = useRouter();
   const workspacePath = getWorkspacePath(workspaceId);
@@ -74,6 +99,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
     control,
     register,
     handleSubmit,
+    reset,
     setValue,
     getValues,
     setError,
@@ -101,7 +127,6 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
     if (sourceType === newType) return;
     setValue("sourceType", newType);
     clearErrors(["file", "url"]);
-    clearErrors("root");
 
     // If name was auto-filled, clear it so it re-autofills from the newly selected source
     if (isNameAutoFilled) {
@@ -139,24 +164,10 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
   const handleFileSelected = (file: File) => {
     clearErrors("file");
 
-    const isMimeValid =
-      ALLOWED_MIME_TYPES.includes(
-        file.type as (typeof ALLOWED_MIME_TYPES)[number],
-      ) || /\.(pdf|docx|txt)$/i.test(file.name);
+    const validationError = getFileValidationError(file);
 
-    if (!isMimeValid) {
-      setError("file", {
-        type: "manual",
-        message: "Supported file types: PDF, DOCX, TXT",
-      });
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      setError("file", {
-        type: "manual",
-        message: "File size must not exceed 10MB",
-      });
+    if (validationError) {
+      setError("file", { type: "manual", message: validationError });
       return;
     }
 
@@ -164,8 +175,9 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
   };
 
   const handleRemoveFile = () => {
-    setValue("file", undefined as unknown as File, { shouldValidate: false });
+    setValue("file", undefined, { shouldValidate: false });
     clearErrors("file");
+
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -197,6 +209,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
       // Validate step 2 input
       if (sourceType === "file") {
         const file = getValues("file");
+
         if (!file) {
           setError("file", {
             type: "manual",
@@ -204,24 +217,11 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           });
           return;
         }
-        const isMimeValid =
-          ALLOWED_MIME_TYPES.includes(
-            file.type as (typeof ALLOWED_MIME_TYPES)[number],
-          ) || /\.(pdf|docx|txt)$/i.test(file.name);
 
-        if (!isMimeValid) {
-          setError("file", {
-            type: "manual",
-            message: "Supported file types: PDF, DOCX, TXT",
-          });
-          return;
-        }
+        const validationError = getFileValidationError(file);
 
-        if (file.size > MAX_FILE_SIZE) {
-          setError("file", {
-            type: "manual",
-            message: "File size must not exceed 10MB",
-          });
+        if (validationError) {
+          setError("file", { type: "manual", message: validationError });
           return;
         }
 
@@ -233,6 +233,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
         }
       } else {
         const rawUrl = getValues("url")?.trim() || "";
+
         if (!rawUrl) {
           setError("url", {
             type: "manual",
@@ -241,42 +242,19 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           return;
         }
 
-        const normalized = normalizeUrl(rawUrl);
-        try {
-          const parsed = new URL(normalized);
-          const parts = parsed.hostname.split(".");
-          const valid =
-            (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-            parts.length >= 2 &&
-            (parts.pop()?.length ?? 0) >= 2;
+        const validationError = getUrlValidationError(rawUrl);
 
-          if (!valid) {
-            setError("url", {
-              type: "manual",
-              message:
-                "Please enter a valid website URL (e.g. https://example.com)",
-            });
-            return;
-          }
-        } catch {
-          setError("url", {
-            type: "manual",
-            message:
-              "Please enter a valid website URL (e.g. https://example.com)",
-          });
+        if (validationError) {
+          setError("url", { type: "manual", message: validationError });
           return;
         }
 
         // Auto-fill source name if empty or previously auto-filled
         const currentName = getValues("name")?.trim();
         if (!currentName || isNameAutoFilled) {
-          try {
-            const parsed = new URL(normalized);
-            const auto = parsed.hostname.replace(/^www\./, "");
-            setValue("name", auto || rawUrl);
-          } catch {
-            setValue("name", rawUrl);
-          }
+          const parsed = new URL(normalizeUrl(rawUrl));
+          const auto = parsed.hostname.replace(/^www\./, "");
+          setValue("name", auto || rawUrl);
           setIsNameAutoFilled(true);
         }
       }
@@ -293,6 +271,18 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
   const handleBack = () => {
     if (currentStep > 1) {
       setCurrentStep((prev) => prev - 1);
+    }
+  };
+
+  const resetForm = () => {
+    reset();
+    setCurrentStep(1);
+    setIsDragging(false);
+    setIsNameAutoFilled(false);
+    setToast(null);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
@@ -336,14 +326,12 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           title: "Submission Error",
           message: result.error,
         });
-        setError("root", {
-          type: "manual",
-          message: result.error,
-        });
         return;
       }
 
-      router.push(`${workspacePath}/knowledge`);
+      // Clear the wizard before leaving so returning to this page starts fresh.
+      resetForm();
+      router.push(`${workspacePath}/knowledge?created=1`);
       router.refresh();
     } catch (err: unknown) {
       const msg =
@@ -354,10 +342,6 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
         title: "Error",
         message: msg,
       });
-      setError("root", {
-        type: "manual",
-        message: msg,
-      });
     }
   };
 
@@ -365,18 +349,11 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
     <WizardShell
       backHref={`${workspacePath}/knowledge`}
       backTitle="Back to Knowledge"
+      backDisabled={isSubmitting}
       title="Add Knowledge Source"
       subtitle={`Step ${currentStep} of ${totalSteps} — ${STEP_SUBTITLES[currentStep]}`}
     >
       <div className="max-w-2xl mx-auto space-y-6">
-        <KnowledgeStepper
-          currentStep={currentStep}
-          totalSteps={totalSteps}
-          onStepClick={(stepId) =>
-            stepId < currentStep && setCurrentStep(stepId)
-          }
-        />
-
         {/* Floating / Inline Toast Notification for API Errors */}
         {toast && (
           <div
@@ -401,8 +378,21 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
           </div>
         )}
 
+        <KnowledgeStepper
+          currentStep={currentStep}
+          totalSteps={totalSteps}
+          disabled={isSubmitting}
+          onStepClick={(stepId) =>
+            stepId < currentStep && setCurrentStep(stepId)
+          }
+        />
+
         {/* Form Card Container: Design system token bg-neutral-50 */}
-        <div className="bg-neutral-50 rounded-2xl p-6 sm:p-8 border border-neutral-200">
+        <fieldset
+          disabled={isSubmitting}
+          aria-busy={isSubmitting}
+          className="min-w-0 bg-neutral-50 rounded-2xl p-6 sm:p-8 border border-neutral-200"
+        >
           {/* STEP 1: Choose Source Type */}
           {currentStep === 1 && (
             <div className="space-y-6">
@@ -639,10 +629,6 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
                         className="pl-10"
                         isError={Boolean(errors.url)}
                         {...register("url")}
-                        onChange={(e) => {
-                          setValue("url", e.target.value);
-                          if (errors.url) clearErrors("url");
-                        }}
                       />
                     </div>
                     {errors.url && (
@@ -684,12 +670,10 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
                     id="source-name"
                     surface="light"
                     placeholder="e.g. Customer Support Policy 2026"
+                    maxLength={100}
                     isError={Boolean(errors.name)}
                     {...register("name", {
-                      onChange: () => {
-                        setIsNameAutoFilled(false);
-                        if (errors.name) clearErrors("name");
-                      },
+                      onChange: () => setIsNameAutoFilled(false),
                     })}
                   />
                   {errors.name ? (
@@ -719,6 +703,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
                   <textarea
                     id="source-description"
                     rows={3}
+                    maxLength={500}
                     placeholder="Briefly describe what this knowledge source contains..."
                     className={`w-full px-4 py-2.5 text-sm rounded-xl transition-all border outline-none focus:ring-2 resize-none ${
                       errors.description
@@ -747,7 +732,7 @@ export function AddKnowledgeForm({ workspaceId }: AddKnowledgeFormProps) {
             isNextDisabled={!canContinue() || isSubmitting}
             isSubmitting={isSubmitting}
           />
-        </div>
+        </fieldset>
       </div>
     </WizardShell>
   );

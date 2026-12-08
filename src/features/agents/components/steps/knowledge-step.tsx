@@ -92,7 +92,7 @@ export function KnowledgeStep({ workspaceId }: KnowledgeStepProps) {
       setError(null);
 
       try {
-        const result = await getKnowledgeAction(workspaceId);
+        const result = await getKnowledgeAction(workspaceId, { limit: 100 });
 
         if (!result.ok) {
           if (isMounted) setError(result.error);

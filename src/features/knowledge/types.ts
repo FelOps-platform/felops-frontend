@@ -30,6 +30,16 @@ export interface KnowledgeItem {
   assignedAgents?: AssignedAgent[];
 }
 
+/**
+ * Full Knowledge source returned by
+ * `GET /workspaces/{workspaceId}/knowledge/{sourceId}`.
+ */
+export interface KnowledgeItemDetail extends KnowledgeItem {
+  url: string | null;
+  errorMessage: string | null;
+  assignedAgents: AssignedAgent[];
+}
+
 export interface PaginationMeta {
   page: number;
   limit: number;

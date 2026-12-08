@@ -6,12 +6,12 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type MouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Shield, Trash2 } from "lucide-react";
 import type { KnowledgeItem } from "../types";
-import { formatDate, getAvailabilityBadge, getTypeIcon } from "./knowledge-ui";
+import { formatKnowledgeDate } from "../mappers";
+import { getAvailabilityBadge, getTypeIcon } from "./knowledge-ui";
 
 export interface KnowledgeTableProps {
   items: KnowledgeItem[];
@@ -104,14 +104,15 @@ export function KnowledgeTable({
       const currentIndex = buttons.indexOf(
         document.activeElement as HTMLButtonElement,
       );
-      if (e.key === "ArrowDown") {
-        const nextIndex = (currentIndex + 1) % buttons.length;
-        buttons[nextIndex]?.focus();
-      } else {
-        const prevIndex =
-          (currentIndex - 1 + buttons.length) % buttons.length;
-        buttons[prevIndex]?.focus();
-      }
+      const nextIndex =
+        currentIndex === -1
+          ? e.key === "ArrowDown"
+            ? 0
+            : buttons.length - 1
+          : (currentIndex + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+            buttons.length;
+
+      buttons[nextIndex]?.focus();
     }
   };
 
@@ -141,139 +142,80 @@ export function KnowledgeTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 text-sm">
-            {items.map((item) => {
-              const openUrl =
-                item.availability === "ready" ? item.url : null;
-              const hasValidLink = Boolean(openUrl);
-
-              const handleRowClick = (
-                e: MouseEvent<HTMLTableRowElement>,
-              ) => {
-                const target = e.target as HTMLElement;
-                if (
-                  target.closest("button") ||
-                  target.closest("a") ||
-                  target.closest("[role='menu']")
-                ) {
-                  return;
-                }
-                if (openUrl) {
-                  window.open(openUrl, "_blank", "noopener,noreferrer");
-                }
-              };
-
-              return (
-                <tr
-                  key={item.id}
-                  onClick={handleRowClick}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && openUrl) {
-                      e.preventDefault();
-                      window.open(openUrl, "_blank", "noopener,noreferrer");
-                    }
-                  }}
-                  tabIndex={hasValidLink ? 0 : undefined}
-                  role={hasValidLink ? "link" : undefined}
-                  aria-label={
-                    hasValidLink ? `Open source: ${item.name}` : undefined
-                  }
-                  className={`text-secondary-950 transition-colors hover:bg-neutral-200/50 ${
-                    hasValidLink
-                      ? "cursor-pointer focus:outline-none focus:bg-neutral-200/60"
-                      : "focus:outline-none"
-                  }`}
-                >
-                  {/* Name with icon & description / semantic link */}
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary-500/20 bg-secondary-500/10 text-secondary-500">
-                        {getTypeIcon(item.type)}
-                      </span>
-                      <div className="flex flex-col min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          {openUrl ? (
-                            <a
-                              href={openUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="font-semibold text-secondary-950 hover:text-secondary-700 hover:underline underline-offset-2 truncate max-w-xs transition-colors flex items-center gap-1 focus:outline-none focus:ring-1 focus:ring-secondary-500 rounded"
-                              title={`Open source: ${openUrl}`}
-                            >
-                              <span>{item.name}</span>
-                            </a>
-                          ) : (
-                            <span
-                              className="font-semibold text-secondary-950 truncate max-w-xs"
-                              title={item.name}
-                            >
-                              {item.name}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-xs text-neutral-500 truncate max-w-xs">
-                          {item.description || item.type.toUpperCase()}
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Type Badge */}
-                  <td className="px-4 py-4">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-neutral-200 text-neutral-800 border border-neutral-300">
-                      {item.type.toUpperCase()}
+            {items.map((item) => (
+              <tr
+                key={item.id}
+                className="text-secondary-950 transition-colors hover:bg-neutral-200/50"
+              >
+                {/* Name with icon & description */}
+                <td className="px-4 py-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary-500/20 bg-secondary-500/10 text-secondary-500">
+                      {getTypeIcon(item.type)}
                     </span>
-                  </td>
+                    <div className="flex flex-col min-w-0">
+                      <span
+                        className="font-semibold text-secondary-950 truncate max-w-xs"
+                        title={item.name}
+                      >
+                        {item.name}
+                      </span>
+                      <span className="text-xs text-neutral-500 truncate max-w-xs">
+                        {item.description || item.type.toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
+                </td>
 
-                  {/* Availability Badge */}
-                  <td className="px-4 py-4">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenAvailability(item);
-                      }}
-                      className="cursor-pointer hover:opacity-85 transition-opacity inline-flex focus:outline-none focus:ring-2 focus:ring-secondary-500/20 rounded-xl"
-                      title="View availability details"
-                    >
-                      {getAvailabilityBadge(item.availability)}
-                    </button>
-                  </td>
+                {/* Type Badge */}
+                <td className="px-4 py-4">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-neutral-200 text-neutral-800 border border-neutral-300">
+                    {item.type.toUpperCase()}
+                  </span>
+                </td>
 
-                  {/* Created At */}
-                  <td className="px-4 py-4 text-neutral-600">
-                    {formatDate(item.createdAt)}
-                  </td>
+                {/* Availability Badge */}
+                <td className="px-4 py-4">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAvailability(item)}
+                    className="cursor-pointer hover:opacity-85 transition-opacity inline-flex focus:outline-none focus:ring-2 focus:ring-secondary-500/20 rounded-xl"
+                    title="View availability details"
+                  >
+                    {getAvailabilityBadge(item.availability)}
+                  </button>
+                </td>
 
-                  {/* Actions Button */}
-                  <td className="px-4 py-4 text-end relative">
-                    <button
-                      ref={(el) => {
-                        if (el) triggerRefs.current.set(item.id, el);
-                        else triggerRefs.current.delete(item.id);
-                      }}
-                      type="button"
-                      id={`trigger-${item.id}`}
-                      aria-haspopup="menu"
-                      aria-expanded={activeMenuId === item.id}
-                      aria-controls={`menu-${item.id}`}
-                      aria-label={`Actions for ${item.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleMenu(item.id);
-                      }}
-                      className={`p-1.5 rounded-lg text-secondary-950 transition-colors cursor-pointer inline-flex items-center justify-center ${
-                        activeMenuId === item.id
-                          ? "bg-neutral-300"
-                          : "hover:bg-neutral-300/70"
-                      }`}
-                    >
-                      <MoreHorizontal className="w-5 h-5" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+                {/* Created At */}
+                <td className="px-4 py-4 text-neutral-600">
+                  {formatKnowledgeDate(item.createdAt)}
+                </td>
+
+                {/* Actions Button */}
+                <td className="px-4 py-4 text-end relative">
+                  <button
+                    ref={(el) => {
+                      if (el) triggerRefs.current.set(item.id, el);
+                      else triggerRefs.current.delete(item.id);
+                    }}
+                    type="button"
+                    id={`trigger-${item.id}`}
+                    aria-haspopup="menu"
+                    aria-expanded={activeMenuId === item.id}
+                    aria-controls={`menu-${item.id}`}
+                    aria-label={`Actions for ${item.name}`}
+                    onClick={() => toggleMenu(item.id)}
+                    className={`p-1.5 rounded-lg text-secondary-950 transition-colors cursor-pointer inline-flex items-center justify-center ${
+                      activeMenuId === item.id
+                        ? "bg-neutral-300"
+                        : "hover:bg-neutral-300/70"
+                    }`}
+                  >
+                    <MoreHorizontal className="w-5 h-5" />
+                  </button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -311,8 +253,7 @@ export function KnowledgeTable({
                 type="button"
                 role="menuitem"
                 tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   closeMenu();
                   onOpenAvailability(activeItem);
                 }}
@@ -330,8 +271,7 @@ export function KnowledgeTable({
                 type="button"
                 role="menuitem"
                 tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   closeMenu();
                   onOpenRemove(activeItem);
                 }}

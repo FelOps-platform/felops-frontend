@@ -144,7 +144,7 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`w-full max-w-lg rounded-3xl p-6 sm:p-7 shadow-2xl relative animate-in zoom-in-95 duration-150 focus:outline-none ${containerStyles} ${className}`}
+        className={`w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl p-6 sm:p-7 shadow-2xl relative animate-in zoom-in-95 duration-150 focus:outline-none ${containerStyles} ${className}`}
       >
         {showCloseButton && (
           <button

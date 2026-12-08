@@ -8,7 +8,6 @@ import {
   Globe,
 } from "lucide-react";
 import type { KnowledgeAvailability, KnowledgeType } from "../types";
-import { formatKnowledgeDate } from "../mappers";
 
 export function getTypeIcon(type: KnowledgeType) {
   switch (type) {
@@ -61,5 +60,3 @@ export function getAvailabilityBadge(availability: KnowledgeAvailability) {
     </span>
   );
 }
-
-export { formatKnowledgeDate as formatDate };

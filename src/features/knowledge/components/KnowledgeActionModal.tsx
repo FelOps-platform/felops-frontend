@@ -5,46 +5,118 @@ import {
   AlertTriangle,
   Bot,
   Clock,
+  Loader2,
   RotateCw,
   Trash2,
 } from "lucide-react";
-import type { KnowledgeItem } from "../types";
+import type { AssignedAgent, KnowledgeItem } from "../types";
 import { formatKnowledgeErrorMessage } from "../mappers";
+import { useKnowledgeDetail } from "../hooks/use-knowledge-detail";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 
 export interface KnowledgeActionModalProps {
+  workspaceId: string;
   isOpen: boolean;
   onClose: () => void;
   mode?: "availability" | "remove";
   item?: KnowledgeItem | null;
+  onRequestRemove?: (id?: number) => void;
   onRemoveSource?: (id?: number) => void | Promise<void>;
   onRetryProcessing?: (id?: number) => void | Promise<void>;
   isRemoving?: boolean;
   isRetrying?: boolean;
 }
 
+interface AssignedAgentsSectionProps {
+  title: string;
+  agents: AssignedAgent[];
+  isLoading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  emptyMessage: string;
+}
+
+function AssignedAgentsSection({
+  title,
+  agents,
+  isLoading,
+  error,
+  onRetry,
+  emptyMessage,
+}: AssignedAgentsSectionProps) {
+  return (
+    <div className="min-h-[76px] p-3.5 rounded-2xl bg-neutral-100 border border-neutral-300">
+      <p className="text-xs font-semibold text-neutral-900 mb-2 flex items-center gap-1.5">
+        <Bot className="w-4 h-4 text-secondary-600" />
+        <span>{title}</span>
+      </p>
+
+      {isLoading ? (
+        <p className="flex items-center gap-1.5 text-xs text-neutral-500">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          <span>Loading assigned Agents...</span>
+        </p>
+      ) : error ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-wrong-700">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="font-semibold underline underline-offset-2 hover:text-wrong-800 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      ) : agents.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {agents.map((agent) => (
+            <span
+              key={agent.id}
+              className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs bg-neutral-200 text-neutral-900 border border-neutral-300"
+            >
+              {agent.name}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-neutral-500">{emptyMessage}</p>
+      )}
+    </div>
+  );
+}
+
 export function KnowledgeActionModal({
+  workspaceId,
   isOpen,
   onClose,
   mode,
   item,
+  onRequestRemove,
   onRemoveSource,
   onRetryProcessing,
   isRemoving = false,
   isRetrying = false,
 }: KnowledgeActionModalProps) {
+  const detailSourceId =
+    isOpen && item && item.availability !== "processing" ? item.id : null;
+
+  const {
+    detail,
+    isLoading: isDetailLoading,
+    error: detailError,
+    reload: reloadDetail,
+  } = useKnowledgeDetail(workspaceId, detailSourceId);
+
   if (!isOpen) return null;
 
   const isRemove = mode === "remove";
   const title = isRemove ? "Remove knowledge source?" : "Source Availability";
 
   const availability = item?.availability ?? "ready";
-  const assignedAgents = item?.assignedAgents ?? [];
-  const assignedAgentsCount = Math.max(
-    item?.assignedAgentsCount ?? 0,
-    assignedAgents.length,
-  );
+  const assignedAgents = detail?.assignedAgents ?? [];
+  const assignedAgentsCount =
+    detail?.assignedAgentsCount ?? item?.assignedAgentsCount ?? 0;
 
   const handleRemove = () => {
     onRemoveSource?.(item?.id);
@@ -61,6 +133,7 @@ export function KnowledgeActionModal({
       surface="light"
       title={title}
       showCloseButton={!isRemoving && !isRetrying}
+      closeDisabled={isRemoving || isRetrying}
     >
       <div className="space-y-6">
         {/* Modal Body: Remove mode */}
@@ -81,28 +154,20 @@ export function KnowledgeActionModal({
               </div>
             </div>
 
-            {assignedAgentsCount > 0 && (
-              <div className="p-3.5 rounded-2xl bg-neutral-100 border border-neutral-300">
-                <p className="text-xs font-semibold text-neutral-900 mb-2 flex items-center gap-1.5">
-                  <Bot className="w-4 h-4 text-secondary-600" />
-                  <span>
-                    {assignedAgentsCount} assigned Agent(s) will lose access:
-                  </span>
-                </p>
-                {assignedAgents.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {assignedAgents.map((agent) => (
-                      <span
-                        key={agent.id}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs bg-neutral-200 text-neutral-900 border border-neutral-300"
-                      >
-                        {agent.name}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            <AssignedAgentsSection
+              title={
+                isDetailLoading
+                  ? "Checking assigned Agents..."
+                  : `${assignedAgentsCount} assigned ${
+                      assignedAgentsCount === 1 ? "Agent" : "Agents"
+                    } will lose access:`
+              }
+              agents={assignedAgents}
+              isLoading={isDetailLoading}
+              error={detailError}
+              onRetry={reloadDetail}
+              emptyMessage="No Agents are currently assigned to this source."
+            />
           </div>
         )}
 
@@ -117,7 +182,9 @@ export function KnowledgeActionModal({
                     Source Unavailable
                   </p>
                   <p className="mt-0.5 text-wrong-800">
-                    {formatKnowledgeErrorMessage(item?.errorMessage)}
+                    {formatKnowledgeErrorMessage(
+                      detail?.errorMessage ?? item?.errorMessage,
+                    )}
                   </p>
                 </div>
               </div>
@@ -139,32 +206,20 @@ export function KnowledgeActionModal({
             )}
 
             {availability === "ready" && (
-              <div className="space-y-3">
-                <div className="p-3.5 rounded-2xl bg-neutral-100 border border-neutral-300">
-                  <p className="text-xs font-semibold text-neutral-900 mb-1.5 flex items-center gap-1.5">
-                    <Bot className="w-4 h-4 text-secondary-600" />
-                    <span>{assignedAgentsCount} Assigned Agents:</span>
-                  </p>
-                  {assignedAgents.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {assignedAgents.map((agent) => (
-                        <span
-                          key={agent.id}
-                          className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs bg-neutral-200 text-neutral-900 border border-neutral-300"
-                        >
-                          {agent.name}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-neutral-500">
-                      {assignedAgentsCount > 0
-                        ? "Agent details are not available in this view."
-                        : "No agents currently assigned to this knowledge source."}
-                    </p>
-                  )}
-                </div>
-              </div>
+              <AssignedAgentsSection
+                title={
+                  isDetailLoading
+                    ? "Checking assigned Agents..."
+                    : `${assignedAgentsCount} Assigned ${
+                        assignedAgentsCount === 1 ? "Agent" : "Agents"
+                      }:`
+                }
+                agents={assignedAgents}
+                isLoading={isDetailLoading}
+                error={detailError}
+                onRetry={reloadDetail}
+                emptyMessage="No agents currently assigned to this knowledge source."
+              />
             )}
           </div>
         )}
@@ -211,7 +266,7 @@ export function KnowledgeActionModal({
               <Button
                 variant="danger"
                 surface="light"
-                onClick={handleRemove}
+                onClick={() => onRequestRemove?.(item?.id)}
                 disabled={isRemoving || isRetrying}
               >
                 <Trash2 className="w-4 h-4 mr-1.5" />
