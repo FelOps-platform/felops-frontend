@@ -11,10 +11,10 @@ import {
   Plug,
   ShieldCheck,
   TriangleAlert,
-  Webhook,
   Workflow,
   Zap,
 } from "lucide-react";
+import { getWorkspaceActions } from "@/features/integrations-and-actions/service";
 import { getWorkspacePath } from "@/features/workspaces/constants";
 
 interface IntegrationsAndActionsPageProps {
@@ -26,6 +26,12 @@ export default async function IntegrationsAndActionsPage({
 }: IntegrationsAndActionsPageProps) {
   const { workspaceId } = await params;
   const workspacePath = getWorkspacePath(workspaceId);
+  const actionsStats = await getWorkspaceActions(workspaceId, {
+    page: 1,
+    limit: 1,
+  })
+    .then((result) => result.data.stats)
+    .catch(() => null);
 
   return (
     <div className="flex min-h-[calc(100vh-200px)] max-w-6xl flex-col gap-6">
@@ -178,9 +184,9 @@ export default async function IntegrationsAndActionsPage({
               </span>
               <div>
                 <p className="text-xl font-bold text-neutral-900 sm:text-2xl">
-                  34
+                  {actionsStats?.total ?? 0}
                 </p>
-                <p className="text-xs text-neutral-500">Available</p>
+                <p className="text-xs text-neutral-500">Total</p>
               </div>
             </div>
             <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0 sm:last:pr-0">
@@ -189,7 +195,7 @@ export default async function IntegrationsAndActionsPage({
               </span>
               <div>
                 <p className="text-xl font-bold text-neutral-900 sm:text-2xl">
-                  12
+                  {actionsStats?.enabled ?? 0}
                 </p>
                 <p className="text-xs text-neutral-500">Enabled</p>
               </div>
@@ -200,7 +206,7 @@ export default async function IntegrationsAndActionsPage({
               </span>
               <div>
                 <p className="text-xl font-bold text-neutral-900 sm:text-2xl">
-                  2
+                  {actionsStats?.disabled ?? 0}
                 </p>
                 <p className="text-xs text-neutral-500">Disabled</p>
               </div>

@@ -4,3 +4,4 @@ export * from "./label";
 export * from "./alert";
 export * from "./card";
 export * from "./modal";
+export * from "./select";

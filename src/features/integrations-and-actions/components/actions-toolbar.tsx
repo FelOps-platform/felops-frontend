@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, Plug, Search, X } from "lucide-react";
+import { Plug, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import {
   ACTION_AVAILABILITIES,
   ACTION_CATEGORIES,
@@ -32,8 +33,29 @@ interface ActionsToolbarProps {
   onSideEffectChange: (value: ActionSideEffect | "all") => void;
 }
 
-const selectClassName =
-  "h-10 w-full appearance-none rounded-xl border border-secondary-50/20 bg-secondary-950/60 pl-3 pr-9 text-xs capitalize text-secondary-50 transition-colors hover:border-secondary-50/30 focus:border-secondary-500 focus:outline-none focus:ring-2 focus:ring-secondary-500/20 sm:text-sm cursor-pointer";
+const CATEGORY_OPTIONS = [
+  { value: "all", label: "All categories" },
+  ...ACTION_CATEGORIES.map((category) => ({
+    value: category,
+    label: category,
+  })),
+];
+
+const AVAILABILITY_OPTIONS = [
+  { value: "all", label: "All availability" },
+  ...ACTION_AVAILABILITIES.map((availability) => ({
+    value: availability,
+    label: availability,
+  })),
+];
+
+const SIDE_EFFECT_OPTIONS = [
+  { value: "all", label: "All side effects" },
+  ...ACTION_SIDE_EFFECTS.map((sideEffect) => ({
+    value: sideEffect,
+    label: sideEffect,
+  })),
+];
 
 export function ActionsToolbar({
   searchQuery,
@@ -102,80 +124,45 @@ export function ActionsToolbar({
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:ml-auto">
-        <div className="relative">
+        <div>
           <label htmlFor="actions-category" className="sr-only">
             Filter by category
           </label>
-          <select
+          <Select
             id="actions-category"
             value={selectedCategory}
-            onChange={(event) =>
-              onCategoryChange(event.target.value as ActionCategory | "all")
+            onValueChange={(value) =>
+              onCategoryChange(value as ActionCategory | "all")
             }
-            className={selectClassName}
-          >
-            <option value="all">All categories</option>
-            {ACTION_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {category}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500"
-            aria-hidden="true"
+            options={CATEGORY_OPTIONS}
           />
         </div>
 
-        <div className="relative">
+        <div>
           <label htmlFor="actions-availability" className="sr-only">
             Filter by availability
           </label>
-          <select
+          <Select
             id="actions-availability"
             value={selectedAvailability}
-            onChange={(event) =>
-              onAvailabilityChange(
-                event.target.value as ActionAvailability | "all",
-              )
+            onValueChange={(value) =>
+              onAvailabilityChange(value as ActionAvailability | "all")
             }
-            className={selectClassName}
-          >
-            <option value="all">All availability</option>
-            {ACTION_AVAILABILITIES.map((availability) => (
-              <option key={availability} value={availability}>
-                {availability}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500"
-            aria-hidden="true"
+            options={AVAILABILITY_OPTIONS}
           />
         </div>
 
-        <div className="relative">
+        <div>
           <label htmlFor="actions-side-effect" className="sr-only">
             Filter by side effect
           </label>
-          <select
+          <Select
             id="actions-side-effect"
             value={selectedSideEffect}
-            onChange={(event) =>
-              onSideEffectChange(event.target.value as ActionSideEffect | "all")
+            onValueChange={(value) =>
+              onSideEffectChange(value as ActionSideEffect | "all")
             }
-            className={selectClassName}
-          >
-            <option value="all">All side effects</option>
-            {ACTION_SIDE_EFFECTS.map((sideEffect) => (
-              <option key={sideEffect} value={sideEffect}>
-                {sideEffect}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500"
-            aria-hidden="true"
+            options={SIDE_EFFECT_OPTIONS}
           />
         </div>
       </div>
