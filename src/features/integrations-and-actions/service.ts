@@ -12,10 +12,109 @@ const API_URL = (
 
 const ACTIONS_PAGE_LIMIT = 20;
 
+// TEMPORARY MOCK: remove this flag and MOCK_WORKSPACE_ACTIONS_RESPONSE once the workspace has Actions data.
+const USE_MOCK_WORKSPACE_ACTIONS: boolean = true;
+
+const MOCK_WORKSPACE_ACTIONS_RESPONSE: ActionsResponse = {
+  data: {
+    catalogVersion: 1,
+    stats: {
+      total: 6,
+      enabled: 3,
+      disabled: 2,
+      unavailable: 1,
+    },
+    items: [
+      {
+        toolKey: "shopify.create_draft_order",
+        integrationKey: "shopify",
+        name: "Create Draft Order",
+        shortDescription:
+          "Create a draft order for a customer and prepare it for checkout.",
+        integrationName: "Shopify",
+        category: "ecommerce",
+        sideEffect: "write",
+        availability: "enabled",
+        assignedAgentsCount: 2,
+      },
+      {
+        toolKey: "slack.send_channel_message",
+        integrationKey: "slack",
+        name: "Send Channel Message",
+        shortDescription:
+          "Post an update or alert to a selected Slack channel.",
+        integrationName: "Slack",
+        category: "messaging",
+        sideEffect: "write",
+        availability: "enabled",
+        assignedAgentsCount: 3,
+      },
+      {
+        toolKey: "salesforce.lookup_account",
+        integrationKey: "salesforce",
+        name: "Look Up Account",
+        shortDescription:
+          "Retrieve account details, owners, and recent activity from Salesforce.",
+        integrationName: "Salesforce",
+        category: "crm",
+        sideEffect: "read",
+        availability: "enabled",
+        assignedAgentsCount: 1,
+      },
+      {
+        toolKey: "gmail.draft_email_reply",
+        integrationKey: "gmail",
+        name: "Draft Email Reply",
+        shortDescription:
+          "Prepare a reply draft in Gmail for review before sending.",
+        integrationName: "Gmail",
+        category: "productivity",
+        sideEffect: "write",
+        availability: "disabled",
+        assignedAgentsCount: 0,
+      },
+      {
+        toolKey: "shopify.read_product_inventory",
+        integrationKey: "shopify",
+        name: "Read Product Inventory",
+        shortDescription:
+          "Check stock levels and inventory updates across product variants.",
+        integrationName: "Shopify",
+        category: "ecommerce",
+        sideEffect: "read",
+        availability: "disabled",
+        assignedAgentsCount: 2,
+      },
+      {
+        toolKey: "slack.list_workspace_channels",
+        integrationKey: "slack",
+        name: "List Workspace Channels",
+        shortDescription:
+          "List the public channels available in the connected Slack workspace.",
+        integrationName: "Slack",
+        category: "messaging",
+        sideEffect: "read",
+        availability: "unavailable",
+        assignedAgentsCount: 1,
+      },
+    ],
+  },
+  meta: {
+    page: 1,
+    limit: 20,
+    total: 6,
+    totalPages: 1,
+  },
+};
+
 export async function getWorkspaceActions(
   workspaceId: string,
   params: ActionsQueryParams = {},
 ): Promise<ActionsResponse> {
+  if (USE_MOCK_WORKSPACE_ACTIONS) {
+    return MOCK_WORKSPACE_ACTIONS_RESPONSE;
+  }
+
   if (!API_URL) {
     throw new Error("Actions service is not configured.");
   }
@@ -119,8 +218,7 @@ export async function getWorkspaceActions(
   const limit = responseMeta.limit ?? params.limit ?? ACTIONS_PAGE_LIMIT;
   const total = responseMeta.total ?? data.items.length;
   const totalPages =
-    responseMeta.totalPages ??
-    (total > 0 ? Math.ceil(total / limit) : 0);
+    responseMeta.totalPages ?? (total > 0 ? Math.ceil(total / limit) : 0);
 
   return {
     data,
