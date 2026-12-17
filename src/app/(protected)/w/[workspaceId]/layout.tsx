@@ -3,6 +3,8 @@ import { AppFrame } from '@/components/layout';
 import { WorkspaceSidebar } from '@/features/workspaces/components';
 import { getWorkspaceById } from '@/features/workspaces/service';
 
+export const instant = false;
+
 export default async function WorkspaceUnifiedLayout({
   children,
   params,

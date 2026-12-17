@@ -17,7 +17,7 @@ export function AgentsEmptyState({ workspaceId }: { workspaceId: string }) {
       }}
       secondaryAction={{
         label: "Review Workspace Actions",
-        href: `${workspacePath}/integrations`,
+        href: `${workspacePath}/integrations-and-actions`,
       }}
     />
   );
