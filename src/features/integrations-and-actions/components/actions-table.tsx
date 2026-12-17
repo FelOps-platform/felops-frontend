@@ -1,0 +1,119 @@
+import { Users, Zap } from "lucide-react";
+import type {
+  ActionAvailability,
+  ActionItem,
+  ActionSideEffect,
+} from "../types";
+
+const availabilityStyles: Record<ActionAvailability, string> = {
+  enabled: "border-right-500/20 bg-right-500/10 text-right-800",
+  disabled: "border-neutral-300 bg-neutral-200 text-neutral-700",
+  unavailable: "border-wrong-500/20 bg-wrong-500/10 text-wrong-700",
+};
+
+const sideEffectStyles: Record<ActionSideEffect, string> = {
+  read: "border-secondary-500/20 bg-secondary-500/10 text-secondary-700",
+  write: "border-secondary2-500/20 bg-secondary2-500/10 text-secondary2-800",
+};
+
+export function ActionsTable({ items }: { items: ActionItem[] }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] text-left">
+          <caption className="sr-only">Workspace Actions</caption>
+          <thead className="border-b border-neutral-200 bg-secondary-50">
+            <tr className="text-sm font-medium text-neutral-700">
+              <th scope="col" className="px-4 py-3.5">
+                Action
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Integration
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Category
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Side effect
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Availability
+              </th>
+              <th scope="col" className="px-4 py-3.5">
+                Assigned Agents
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-200 text-sm">
+            {items.map((item) => (
+              <tr
+                key={item.toolKey}
+                className="text-secondary-950 transition-colors hover:bg-neutral-200/50"
+              >
+                <td className="px-4 py-4">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary-500/20 bg-secondary-500/10 text-secondary-600">
+                      <Zap className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-secondary-950">
+                        {item.name}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-neutral-500">
+                        {item.toolKey}
+                      </p>
+                      <p className="mt-1 line-clamp-2 max-w-sm text-xs text-neutral-500">
+                        {item.shortDescription}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+
+                <td className="px-4 py-4">
+                  <p className="font-medium text-neutral-800">
+                    {item.integrationName}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] text-neutral-500">
+                    {item.integrationKey}
+                  </p>
+                </td>
+
+                <td className="px-4 py-4">
+                  <span className="inline-flex items-center rounded-md border border-neutral-300 bg-neutral-200 px-2 py-0.5 text-xs font-medium capitalize text-neutral-800">
+                    {item.category}
+                  </span>
+                </td>
+
+                <td className="px-4 py-4">
+                  <span
+                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium capitalize ${sideEffectStyles[item.sideEffect]}`}
+                  >
+                    {item.sideEffect}
+                  </span>
+                </td>
+
+                <td className="px-4 py-4">
+                  <span
+                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium capitalize ${availabilityStyles[item.availability]}`}
+                  >
+                    {item.availability}
+                  </span>
+                </td>
+
+                <td className="px-4 py-4">
+                  <span className="inline-flex items-center gap-1.5 text-neutral-700">
+                    <Users
+                      className="h-4 w-4 text-neutral-500"
+                      aria-hidden="true"
+                    />
+                    <span>{item.assignedAgentsCount}</span>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
