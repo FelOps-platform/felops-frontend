@@ -187,7 +187,7 @@ export function ActionsStep({ workspaceId }: ActionsStepProps) {
           description="Connect and configure Actions at the Workspace level before assigning them to an Agent."
           primaryAction={{
             label: "Open Integration & Actions",
-            href: `${workspacePath}/integrations`,
+            href: `${workspacePath}/integrations-and-actions`,
           }}
         />
       ) : (

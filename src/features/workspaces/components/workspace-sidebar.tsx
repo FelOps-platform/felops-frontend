@@ -159,9 +159,9 @@ function WorkspaceSidebarContent({
             </Link>
 
             <Link
-              href={`${workspacePath}/integrations`}
+              href={`${workspacePath}/integrations-and-actions`}
               className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-xs sm:text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 ${
-                pathname.startsWith(`${workspacePath}/integrations`)
+                pathname.startsWith(`${workspacePath}/integrations-and-actions`)
                   ? "bg-secondary-500 text-secondary-50 font-semibold"
                   : "text-secondary-50 hover:bg-neutral-800/60 hover:text-secondary-50"
               }`}
