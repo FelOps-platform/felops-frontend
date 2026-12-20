@@ -23,6 +23,19 @@ export interface ActionItem {
   assignedAgentsCount: number;
 }
 
+export interface ActionAssignedAgent {
+  id: number;
+  name: string;
+  requiresApproval: boolean;
+}
+
+export interface ActionDetails
+  extends Omit<ActionItem, "assignedAgentsCount"> {
+  enabled: boolean;
+  catalogVersion: number;
+  assignedAgents: ActionAssignedAgent[];
+}
+
 export interface ActionsStats {
   total: number;
   enabled: number;
@@ -57,3 +70,7 @@ export interface ActionsQueryParams {
   availability?: ActionAvailability;
   sideEffect?: ActionSideEffect;
 }
+
+export type ActionsActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };

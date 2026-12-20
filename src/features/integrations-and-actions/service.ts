@@ -1,8 +1,15 @@
 import "server-only";
 
 import { getAuthCookie } from "@/features/auth/session.server";
-import { actionsResponseSchema } from "./schema";
-import type { ActionsQueryParams, ActionsResponse } from "./types";
+import {
+  actionDetailsResponseSchema,
+  actionsResponseSchema,
+} from "./schema";
+import type {
+  ActionDetails,
+  ActionsQueryParams,
+  ActionsResponse,
+} from "./types";
 
 const API_URL = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -105,6 +112,24 @@ const MOCK_WORKSPACE_ACTIONS_RESPONSE: ActionsResponse = {
     total: 6,
     totalPages: 1,
   },
+};
+
+// TEMPORARY MOCK — remove after backend has data
+const MOCK_WORKSPACE_ACTION_DETAILS: ActionDetails = {
+  toolKey: "shopify__get_order",
+  integrationKey: "shopify",
+  name: "Retrieve Order",
+  shortDescription: "Look up a customer order status and line items.",
+  integrationName: "Shopify",
+  category: "ecommerce",
+  sideEffect: "read",
+  availability: "enabled",
+  enabled: true,
+  catalogVersion: 1,
+  assignedAgents: [
+    { id: 12, name: "Customer Support", requiresApproval: false },
+    { id: 18, name: "Sales Assistant", requiresApproval: true },
+  ],
 };
 
 export async function getWorkspaceActions(
@@ -224,4 +249,79 @@ export async function getWorkspaceActions(
     data,
     meta: { page, limit, total, totalPages },
   };
+}
+
+export async function getWorkspaceActionDetails(
+  workspaceId: string,
+  toolKey: string,
+): Promise<ActionDetails> {
+  if (!API_URL) {
+    throw new Error("Actions service is not configured.");
+  }
+
+  const normalizedToolKey = toolKey.trim();
+
+  if (!normalizedToolKey) {
+    throw new Error("Action tool key is required.");
+  }
+
+  const token = (await getAuthCookie())?.trim();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  let res: Response;
+
+  try {
+    res = await fetch(
+      `${API_URL}/api/v1/workspaces/${encodeURIComponent(workspaceId)}/actions/${encodeURIComponent(normalizedToolKey)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Accept-Language": "en",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+  } catch {
+    // TEMPORARY MOCK — remove after backend has data
+    return MOCK_WORKSPACE_ACTION_DETAILS;
+  }
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    if (res.status === 404) {
+      // TEMPORARY MOCK — remove after backend has data
+      return MOCK_WORKSPACE_ACTION_DETAILS;
+    }
+
+    if (res.status === 422) {
+      throw new Error(
+        "This Action could not be loaded. Please refresh the page and try again.",
+      );
+    }
+
+    if (res.status >= 500) {
+      throw new Error(
+        "The Actions service is unavailable right now. Please try again in a moment.",
+      );
+    }
+
+    throw new Error("Unable to load the Action details. Please try again.");
+  }
+
+  const parsed = actionDetailsResponseSchema.safeParse(
+    await res.json().catch(() => null),
+  );
+
+  if (!parsed.success) {
+    throw new Error("Unexpected Action details response.");
+  }
+
+  return parsed.data.data;
 }

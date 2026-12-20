@@ -24,6 +24,7 @@ import type {
 import { ActionsStatsCards } from "./actions-stats";
 import { ActionsTable } from "./actions-table";
 import { ActionsToolbar } from "./actions-toolbar";
+import { ActionDetailsDrawer } from "./action-details-drawer";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -58,6 +59,17 @@ export function ActionsView({
   });
   const [isFilterFocused, setIsFilterFocused] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [selectedAction, setSelectedAction] = useState<ActionItem | null>(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+
+  const openDetails = useCallback((item: ActionItem) => {
+    setSelectedAction(item);
+    setIsDetailsOpen(true);
+  }, []);
+
+  const closeDetails = useCallback(() => {
+    setIsDetailsOpen(false);
+  }, []);
 
   if (
     syncedFilters.search !== initialSearch ||
@@ -298,7 +310,7 @@ export function ActionsView({
               }`}
               aria-busy={isPending}
             >
-              <ActionsTable items={items} />
+              <ActionsTable items={items} onSelectAction={openDetails} />
 
               {meta.totalPages > 1 ? (
                 <nav
@@ -352,6 +364,13 @@ export function ActionsView({
           )}
         </div>
       )}
+
+      <ActionDetailsDrawer
+        open={isDetailsOpen}
+        onClose={closeDetails}
+        workspaceId={workspaceId}
+        actionToolKey={selectedAction?.toolKey}
+      />
     </div>
   );
 }
