@@ -30,7 +30,7 @@ function getIntegrationInitial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "A";
 }
 
-function IntegrationBadge({ name }: { name: string }) {
+export function IntegrationBadge({ name }: { name: string }) {
   return (
     <span
       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold shadow-xs ${integrationStyles[name] ?? integrationStyles.Default}`}

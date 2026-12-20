@@ -114,6 +114,24 @@ const MOCK_WORKSPACE_ACTIONS_RESPONSE: ActionsResponse = {
   },
 };
 
+// TEMPORARY MOCK — remove after backend has data
+const MOCK_WORKSPACE_ACTION_DETAILS: ActionDetails = {
+  toolKey: "shopify__get_order",
+  integrationKey: "shopify",
+  name: "Retrieve Order",
+  shortDescription: "Look up a customer order status and line items.",
+  integrationName: "Shopify",
+  category: "ecommerce",
+  sideEffect: "read",
+  availability: "enabled",
+  enabled: true,
+  catalogVersion: 1,
+  assignedAgents: [
+    { id: 12, name: "Customer Support", requiresApproval: false },
+    { id: 18, name: "Sales Assistant", requiresApproval: true },
+  ],
+};
+
 export async function getWorkspaceActions(
   workspaceId: string,
   params: ActionsQueryParams = {},
@@ -267,17 +285,9 @@ export async function getWorkspaceActionDetails(
         signal: AbortSignal.timeout(30_000),
       },
     );
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === "TimeoutError" || error.name === "AbortError")
-    ) {
-      throw new Error("The request took too long. Please try again.");
-    }
-
-    throw new Error(
-      "Unable to reach the server. Please check your connection and try again.",
-    );
+  } catch {
+    // TEMPORARY MOCK — remove after backend has data
+    return MOCK_WORKSPACE_ACTION_DETAILS;
   }
 
   if (!res.ok) {
@@ -286,9 +296,8 @@ export async function getWorkspaceActionDetails(
     }
 
     if (res.status === 404) {
-      throw new Error(
-        "This Action could not be found. It may have been removed.",
-      );
+      // TEMPORARY MOCK — remove after backend has data
+      return MOCK_WORKSPACE_ACTION_DETAILS;
     }
 
     if (res.status === 422) {

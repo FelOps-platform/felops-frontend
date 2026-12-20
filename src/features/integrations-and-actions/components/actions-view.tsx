@@ -368,8 +368,8 @@ export function ActionsView({
       <ActionDetailsDrawer
         open={isDetailsOpen}
         onClose={closeDetails}
+        workspaceId={workspaceId}
         actionToolKey={selectedAction?.toolKey}
-        actionName={selectedAction?.name}
       />
     </div>
   );
