@@ -1,3 +1,5 @@
+"use client";
+
 import { ChevronRight, Users } from "lucide-react";
 import type {
   ActionAvailability,
@@ -39,7 +41,13 @@ function IntegrationBadge({ name }: { name: string }) {
   );
 }
 
-export function ActionsTable({ items }: { items: ActionItem[] }) {
+export function ActionsTable({
+  items,
+  onSelectAction,
+}: {
+  items: ActionItem[];
+  onSelectAction: (item: ActionItem) => void;
+}) {
   return (
     <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50">
       <div className="overflow-x-auto">
@@ -65,16 +73,26 @@ export function ActionsTable({ items }: { items: ActionItem[] }) {
             {items.map((item) => (
               <tr
                 key={item.toolKey}
-                className="text-secondary-950 transition-colors hover:bg-neutral-200/50"
+                onClick={() => onSelectAction(item)}
+                className="cursor-pointer text-secondary-950 transition-colors hover:bg-neutral-200/50 focus-within:bg-neutral-200/50"
               >
                 <td className="px-4 py-4">
                   <div className="flex items-start gap-3">
                     <IntegrationBadge name={item.integrationName} />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-secondary-950">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSelectAction(item);
+                          }}
+                          aria-label={`View details for ${item.name}`}
+                          aria-haspopup="dialog"
+                          className="cursor-pointer rounded-sm text-left font-semibold text-secondary-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-50"
+                        >
                           {item.name}
-                        </p>
+                        </button>
                         <span
                           className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium capitalize ${sideEffectStyles[item.sideEffect]}`}
                         >
